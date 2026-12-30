@@ -2332,3 +2332,7 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - V3 at cbdeeb4: run 1 (22:56:45–22:58:19) RC=1, web 1 failed (BUG-027); run 2 (22:58:19–22:59:47) RC=0. Items wait for a clean pair.
 - BUG-027 root cause: a dev OTP retry loop leaking out of an earlier test in the same file. Test-only fix. Report: loop/work/BUG-027-onboarding-offline-flake/report.md
 - By: agent
+
+## 2026-12-30 — BUG-027 — V2 approved
+- V2 at ac1f655: APPROVED. Reviewer gates: run 1 RC=1 (backend `admin-dashboard` and `round-edit` 404s, BUG-014 family; no backend file in the diff), run 2 RC=0 (site 71, backend 698, web 872). Optional P3s noted, not folded.
+- By: agent
