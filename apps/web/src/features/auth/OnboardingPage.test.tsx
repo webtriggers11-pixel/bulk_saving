@@ -265,7 +265,9 @@ describe('OnboardingPage', () => {
     fireEvent.change(await screen.findByLabelText('Phone number'), { target: { value: '+919999900201' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
     await waitFor(() => expect(screen.getByLabelText('6-digit code')).toBeInTheDocument());
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // BUG-027: wait out all four tries (~2.8s). A test that ended sooner left the retry loop
+    // running, and it called the NEXT test's fetch, which had just asserted nothing was sent.
+    await waitFor(() => expect(mock.mock.calls.filter(([url]) => String(url).includes('/dev/otp'))).toHaveLength(4), { timeout: 8_000 });
     expect(screen.queryByTestId('dev-otp-code')).not.toBeInTheDocument();
   });
 
@@ -310,8 +312,8 @@ describe('OnboardingPage', () => {
     // Nothing was SENT: the only calls so far are the page asking which methods exist (FEAT-027)
     // and whether the invite code is real (FEAT-045).
     expect(
-      mock.mock.calls.filter(([url]) => !/\/auth\/(methods|invite\/check)$/.test(String(url))),
-    ).toHaveLength(0);
+      mock.mock.calls.map(([url]) => String(url)).filter((url) => !/\/auth\/(methods|invite\/check)$/.test(url)),
+    ).toEqual([]);
 
     act(() => {
       onlineManager.setOnline(true);
