@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseEnv } from 'node:util';
 import { assertProductionSafe, assertWhatsAppConfigComplete, validateEnv, type EnvironmentVariables } from './env.validation';
 
 /** A config that passes the base schema, so these tests isolate the production rules. */
@@ -241,5 +244,12 @@ describe('TextBee SMS configuration (FEAT-046)', () => {
     expect(() => validateEnv({ ...base, ...full, TEXTBEE_BASE_URL: 'http://plain.example.com' })).toThrow(/TEXTBEE_BASE_URL/);
     expect(() => validateEnv({ ...base, ...full, TEXTBEE_DEVICE_ID: 'not a device!' })).toThrow(/TEXTBEE_DEVICE_ID/);
     expect(() => validateEnv({ ...base, ...full, TEXTBEE_API_KEY: 'short' })).toThrow(/TEXTBEE_API_KEY/);
+  });
+});
+
+describe('.env.example (BUG-038)', () => {
+  it('boots as shipped — a fresh clone copies it to .env and starts the backend', () => {
+    const example = parseEnv(readFileSync(join(__dirname, '..', '..', '.env.example'), 'utf8'));
+    expect(() => validateEnv(example)).not.toThrow();
   });
 });
