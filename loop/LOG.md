@@ -2336,3 +2336,9 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 ## 2026-12-30 — BUG-027 — V2 approved
 - V2 at ac1f655: APPROVED. Reviewer gates: run 1 RC=1 (backend `admin-dashboard` and `round-edit` 404s, BUG-014 family; no backend file in the diff), run 2 RC=0 (site 71, backend 698, web 872). Optional P3s noted, not folded.
 - By: agent
+
+## 2026-12-30 — BUG-040, BUG-041, CHORE-029, BUG-027 — V3; CLOSED
+- V3 in an isolated worktree with its own DB, after the BUG-027 fix: run 3 (23:11:40–23:15:10) and run 4 (23:15:10–23:17:15) both RC=0, identical: site 71, backend 698, web 872.
+- BUG-041 still needs an owner check in the installed app on a real phone (keyboard included). Not pushed, not deployed.
+- BUG-014 hit 2 of the reviewer's 4 gates today; its fix (c83b4ba) is on the unmerged `feat/pilot-gaps`.
+- By: agent
