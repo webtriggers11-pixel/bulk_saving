@@ -121,20 +121,23 @@ export function InstallToast() {
     <>
       <Toast
         placement="top"
+        tone="accent"
+        icon="install"
+        actionPlacement="below"
         yieldTop
         duration={null}
         onDismiss={dismiss}
         action={
-          <Button size="sm" variant="secondary" onClick={install} className="shrink-0 self-center" data-testid="install-toast-install">
+          <Button size="sm" variant="secondary" tone="onAccent" onClick={install} className="w-full" data-testid="install-toast-install">
             Install
           </Button>
         }
       >
         {showToast ? (
           <span data-testid="install-toast" data-platform={platform}>
-            <span className="block font-extrabold">Install Bulk Saving</span>
-            <span className="block font-medium opacity-75">
-              Opens from your home screen like an app: full screen, faster, with notifications.
+            <span className="block text-lead font-extrabold">Install Bulk Saving</span>
+            <span className="block font-medium">
+              Opens like an app: full screen, faster, with notifications.
             </span>
           </span>
         ) : null}

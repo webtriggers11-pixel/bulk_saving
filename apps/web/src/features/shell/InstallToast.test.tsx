@@ -231,6 +231,23 @@ describe('InstallToast (FEAT-042)', () => {
     expect(screen.queryByTestId('install-toast')).toBeNull();
   });
 
+  it('wears the chosen accent, with nothing on the fill faded (BUG-040)', () => {
+    renderAndWait();
+    const card = screen.getByRole('status');
+    expect(card).toHaveClass('surface-accent');
+    expect(card).not.toHaveClass('bg-ink');
+    expect(screen.getByTestId('install-toast').innerHTML).not.toMatch(/opacity-/);
+  });
+
+  it('puts a full-width Install under the message, clear of the close button (BUG-040)', () => {
+    renderAndWait();
+    const install = screen.getByRole('button', { name: 'Install' });
+    const close = screen.getByRole('button', { name: 'Dismiss' });
+    expect(install).toHaveClass('w-full');
+    expect(close.parentElement).not.toContainElement(install);
+    expect(close.parentElement).toContainElement(screen.getByTestId('install-toast'));
+  });
+
   it('stays out of the way on a desktop browser with nothing to install', () => {
     setUA(DESKTOP_CHROME);
     renderAndWait();

@@ -83,3 +83,25 @@ describe('Toast placement (FEAT-026)', () => {
     expect(screen.getByRole('button', { name: 'Use it' })).toBeInTheDocument();
   });
 });
+
+describe('Toast accent tone (BUG-040)', () => {
+  it('paints the accent surface with an icon, and drops the action below on request', () => {
+    render(
+      <Toast onDismiss={() => undefined} tone="accent" icon="install" actionPlacement="below" action={<button type="button">Go</button>}>
+        hello
+      </Toast>,
+    );
+    const card = screen.getByRole('status');
+    expect(card).toHaveClass('surface-accent');
+    expect(card.querySelector('svg')).toBeInTheDocument();
+    const row = screen.getByRole('button', { name: 'Dismiss' }).parentElement;
+    expect(row).not.toContainElement(screen.getByRole('button', { name: 'Go' }));
+  });
+
+  it('leaves every other toast on the neutral tone with its action beside the text', () => {
+    render(<Toast onDismiss={() => undefined} action={<button type="button">Go</button>}>hello</Toast>);
+    expect(screen.getByRole('status')).toHaveClass('bg-ink');
+    const row = screen.getByRole('button', { name: 'Dismiss' }).parentElement;
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Go' }));
+  });
+});

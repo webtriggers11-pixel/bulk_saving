@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
-import { Icon } from './icon';
+import { Icon, type IconName } from './icon';
 
-export type ToastTone = 'slate' | 'amber';
+export type ToastTone = 'slate' | 'amber' | 'accent';
 
 interface ToastProps {
   /** Rendered content. Nothing is shown while this is null/undefined. */
@@ -18,6 +18,10 @@ interface ToastProps {
   placement?: 'bottom' | 'top';
   /** An action beside the message, e.g. "Use it". */
   action?: ReactNode;
+  /** `beside` (default) keeps the action in the text's row; `below` gives it a row of its own (BUG-040). */
+  actionPlacement?: 'beside' | 'below';
+  /** Leading icon, in a 44px box that lines up with the close button. */
+  icon?: IconName;
   /**
    * FEAT-042 V2 P1-1: step aside while another top toast is up. The install ask yields, so it
    * never covers the dev OTP code on sign-in. Only meaningful with `placement="top"`.
@@ -41,8 +45,23 @@ function subscribeTop(listener: () => void): () => void {
 const topBusy = (): boolean => topHolders.size > 0;
 
 const TONES: Record<ToastTone, string> = {
-  slate: 'bg-ink text-paper',
-  amber: 'bg-ink text-paper ring-1 ring-amber-ink/40',
+  slate: 'bg-ink text-paper shadow-deep',
+  amber: 'bg-ink text-paper ring-1 ring-amber-ink/40 shadow-deep',
+  // BUG-040: the chosen accent, day and night. The surface brings its own border, text and shadow.
+  accent: 'surface-accent',
+};
+
+const ICON_EDGE: Record<ToastTone, string> = {
+  slate: 'border border-paper/15',
+  amber: 'border border-paper/15',
+  accent: 'border border-on-fill/35',
+};
+
+const CLOSE: Record<ToastTone, string> = {
+  slate: 'border border-paper/15 bg-paper/10 opacity-80 hover:opacity-100',
+  amber: 'border border-paper/15 bg-paper/10 opacity-80 hover:opacity-100',
+  // Text on a fill is never faded or washed lighter (FEAT-019 V2 P2-2): the hover darkens.
+  accent: 'text-on-fill hover:bg-shade/15',
 };
 
 /**
@@ -55,7 +74,7 @@ const TONES: Record<ToastTone, string> = {
  * from the bottom rather than appearing, and sits on the ink token so it reads as
  * the same product in every palette.
  */
-export function Toast({ children, tone = 'slate', onDismiss, duration = 8_000, label, placement = 'bottom', action, yieldTop = false }: ToastProps) {
+export function Toast({ children, tone = 'slate', onDismiss, duration = 8_000, label, placement = 'bottom', action, actionPlacement = 'beside', icon, yieldTop = false }: ToastProps) {
   const visible = children !== null && children !== undefined && children !== false;
   const holdsTop = visible && placement === 'top' && !yieldTop;
   const othersOnTop = useSyncExternalStore(subscribeTop, topBusy, topBusy);
@@ -98,30 +117,41 @@ export function Toast({ children, tone = 'slate', onDismiss, duration = 8_000, l
         role="status"
         aria-live="polite"
         className={cn(
-          'pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-tile px-4 py-3.5',
-          'shadow-deep animate-rise',
+          'pointer-events-auto flex w-full max-w-md flex-col gap-3 rounded-tile px-4 py-3.5',
+          'animate-rise',
           TONES[tone],
         )}
       >
-        <div className="min-w-0 flex-1 text-caption">
-          {label && (
-            <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.18em] opacity-60">
-              {label}
-            </p>
+        <div className="flex items-start gap-3">
+          {icon && (
+            <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-control', ICON_EDGE[tone])}>
+              <Icon name={icon} size={20} strokeWidth={2} />
+            </span>
           )}
-          <div className="break-words font-semibold">{children}</div>
+          <div className="min-w-0 flex-1 text-caption">
+            {label && (
+              <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.18em] opacity-60">
+                {label}
+              </p>
+            )}
+            <div className="break-words font-semibold">{children}</div>
+          </div>
+          {actionPlacement === 'beside' && action}
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss"
+            // 44×44: the dismiss target was 32px, which the floor forbids — the glyph
+            // stays small, the target does not (found by the strengthened AC6 test).
+            className={cn(
+              't press -mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-chip',
+              CLOSE[tone],
+            )}
+          >
+            <Icon name="close" size={15} strokeWidth={2.2} />
+          </button>
         </div>
-        {action}
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss"
-          // 44×44: the dismiss target was 32px, which the floor forbids — the glyph
-          // stays small, the target does not (found by the strengthened AC6 test).
-          className="t press -mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-chip border border-paper/15 bg-paper/10 opacity-80 hover:opacity-100"
-        >
-          <Icon name="close" size={15} strokeWidth={2.2} />
-        </button>
+        {actionPlacement === 'below' && action}
       </div>
     </div>
   );

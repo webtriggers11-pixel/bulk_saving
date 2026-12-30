@@ -2310,3 +2310,11 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 ## 2026-12-30 — BUG-039 — opened; fix
 - Owner: "Fix BUG-039". Source-guard tests assumed / paths and LF. Added src/test/source-files.ts (toPosix, toLf, readSource) and used it in primitives, design-system, phone-layout, theme and accents. The 24 failures reproduced in BUG-038 V1 now pass on Windows (7 files, 169 tests). Tests only; no app code.
 - By: agent
+
+## 2026-12-30 — BUG-040 — opened: install popup off-theme and misaligned
+- Owner: "fix install bulk saving popup with selected theme color make it proper and constant also align it". Triage: BUG, P2. Reproduced in headless Chrome. Report: loop/work/BUG-040-install-popup-theme-and-alignment/report.md
+- By: agent
+
+## 2026-12-30 — BUG-041, CHORE-029 — opened (mid BUG-040)
+- Owner: "also on PWA after install its scroll login page make it fix dynamic also give link to redirect admin login". Two items: BUG-041 (scroll) and CHORE-029 (link).
+- By: agent
