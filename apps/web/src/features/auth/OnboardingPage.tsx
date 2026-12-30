@@ -6,13 +6,13 @@ import { useAuthStore } from './auth.store';
 import { OTP_CODE_LENGTH } from '@bulk/shared';
 import { INVITE_CODE_SHAPE, INVITE_HINT, messageFromError, OTP_PLACEHOLDER, otpDigits, PHONE_HINT } from './error-messages';
 import { useDevOtp } from './useDevOtp';
+import { AuthHeader, AuthScreen, OtherDoor } from './AuthScreen';
 import { DevOtpToast } from './DevOtpToast';
 import { useAuthMethods } from './useAuthMethods';
 import { useWhatsAppLogin } from './useWhatsAppLogin';
 import { WhatsAppSignIn } from './WhatsAppSignIn';
 import { startWhatsAppLogin } from './wa.api';
 import { OFFLINE_QUEUED_TEXT, OFFLINE_WAITING_LABEL, anyPaused } from '../../lib/offline';
-import { AmbientGround } from '../../components/ui/ambient-ground';
 import { Button } from '../../components/ui/button';
 import { Icon } from '../../components/ui/icon';
 import { Input } from '../../components/ui/input';
@@ -135,13 +135,10 @@ export function OnboardingPage() {
   const stepIndex = STEP_INDEX[step];
 
   return (
-    <main className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden" data-whatsapp={methods.whatsapp ? 'on' : 'off'}>
+    <AuthScreen groundId="onboard-grain" whatsapp={methods.whatsapp}>
       <DevOtpToast code={devOtp.code} onUse={setCode} onDismiss={devOtp.clear} />
-      {/* /onboard renders outside the app shell (FEAT-008 AC2), so it brings its own
-          ground — the primitive, not a second copy of it. */}
-      <AmbientGround id="onboard-grain" />
 
-      <header className="animate-rise relative flex flex-1 flex-col justify-center gap-[18px] px-7 pb-6 pt-10">
+      <AuthHeader>
         <span className="animate-breathe inline-flex w-fit items-center gap-2 rounded-full border border-paper/80 bg-gradient-to-br from-paper/90 to-paper/50 px-3.5 py-1.5 text-eyebrow uppercase text-brand-ink shadow-lift">
           <Icon name="users" size={13} strokeWidth={2.2} />
           Society group buys
@@ -169,11 +166,11 @@ export function OnboardingPage() {
             </li>
           ))}
         </ol>
-      </header>
+      </AuthHeader>
 
       {/* The form lives in a bottom sheet: thumb-reachable on a phone, and it keeps
           the brand in view while a resident types an OTP. */}
-      <section className="animate-rise relative rounded-t-sheet border-t border-paper/95 bg-gradient-to-b from-paper/95 to-paper/75 px-6 pb-8 pt-7 shadow-sheet backdrop-blur-chrome backdrop-saturate-[1.9] [animation-delay:140ms]">
+      <section className="animate-rise relative rounded-t-sheet border-t border-paper/95 bg-gradient-to-b from-paper/95 to-paper/75 px-6 pb-[max(env(safe-area-inset-bottom),20px)] pt-7 shadow-sheet backdrop-blur-chrome backdrop-saturate-[1.9] [animation-delay:140ms]">
         <span aria-hidden="true" className="mx-auto mb-6 block h-[5px] w-11 rounded-full bg-line/20" />
         {step === 'invite' && (
           <form onSubmit={submitInvite} noValidate className="field">
@@ -233,6 +230,9 @@ export function OnboardingPage() {
                 </>
               )}
             </Button>
+            <OtherDoor question="Society administrator?" to="/admin/login">
+              Admin sign-in
+            </OtherDoor>
           </form>
         )}
 
@@ -385,6 +385,6 @@ export function OnboardingPage() {
           </form>
         )}
       </section>
-    </main>
+    </AuthScreen>
   );
 }

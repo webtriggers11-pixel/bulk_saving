@@ -6,13 +6,13 @@ import { useAuthStore } from './auth.store';
 import { OTP_CODE_LENGTH } from '@bulk/shared';
 import { OTP_PLACEHOLDER, otpDigits, PHONE_HINT, messageFromError } from './error-messages';
 import { useDevOtp } from './useDevOtp';
+import { AuthHeader, AuthScreen, OtherDoor } from './AuthScreen';
 import { DevOtpToast } from './DevOtpToast';
 import { useAuthMethods } from './useAuthMethods';
 import { useWhatsAppLogin } from './useWhatsAppLogin';
 import { WhatsAppSignIn } from './WhatsAppSignIn';
 import { startAdminWhatsAppLogin } from './wa.api';
 import { OFFLINE_QUEUED_TEXT, OFFLINE_WAITING_LABEL, anyPaused } from '../../lib/offline';
-import { AmbientGround } from '../../components/ui/ambient-ground';
 import { Button } from '../../components/ui/button';
 import { Icon } from '../../components/ui/icon';
 import { Input } from '../../components/ui/input';
@@ -90,11 +90,10 @@ export function AdminLoginPage() {
   const queuedOffline = anyPaused(requestMutation, verifyMutation);
 
   return (
-    <main className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-hidden" data-whatsapp={methods.whatsapp ? 'on' : 'off'}>
+    <AuthScreen groundId="admin-login-grain" whatsapp={methods.whatsapp}>
       <DevOtpToast code={devOtp.code} onUse={setCode} onDismiss={devOtp.clear} />
-      <AmbientGround id="admin-login-grain" />
 
-      <header className="animate-rise relative flex flex-1 flex-col justify-center gap-[18px] px-7 pb-6 pt-10">
+      <AuthHeader>
         <span className="animate-breathe inline-flex w-fit items-center gap-2 rounded-full border border-paper/80 bg-gradient-to-br from-paper/90 to-paper/50 px-3.5 py-1.5 text-eyebrow uppercase text-brand-ink shadow-lift">
           <Icon name="check" size={13} strokeWidth={2.2} />
           Super admin
@@ -122,9 +121,9 @@ export function AdminLoginPage() {
             </li>
           ))}
         </ol>
-      </header>
+      </AuthHeader>
 
-      <section className="animate-rise relative rounded-t-sheet border-t border-paper/95 bg-gradient-to-b from-paper/95 to-paper/75 px-6 pb-8 pt-7 shadow-sheet backdrop-blur-chrome backdrop-saturate-[1.9] [animation-delay:140ms]">
+      <section className="animate-rise relative rounded-t-sheet border-t border-paper/95 bg-gradient-to-b from-paper/95 to-paper/75 px-6 pb-[max(env(safe-area-inset-bottom),20px)] pt-7 shadow-sheet backdrop-blur-chrome backdrop-saturate-[1.9] [animation-delay:140ms]">
         <span aria-hidden="true" className="mx-auto mb-6 block h-[5px] w-11 rounded-full bg-line/20" />
 
         {step === 'phone' && (
@@ -134,7 +133,7 @@ export function AdminLoginPage() {
                 resident who lands here reads it before waiting for an SMS that the
                 admin door never sends to them. */}
             <p className="mb-6 mt-2 text-caption text-ink-muted">
-              This page is for society administrators. Residents sign in from the main app.
+              This page is for society administrators only.
             </p>
             <Label htmlFor="admin-phone">Phone number</Label>
             <PhoneField
@@ -180,6 +179,9 @@ export function AdminLoginPage() {
                 </Button>
               </>
             )}
+            <OtherDoor question="Not an administrator?" to="/onboard">
+              Resident sign-in
+            </OtherDoor>
           </form>
         )}
 
@@ -244,6 +246,6 @@ export function AdminLoginPage() {
           </form>
         )}
       </section>
-    </main>
+    </AuthScreen>
   );
 }
