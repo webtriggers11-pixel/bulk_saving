@@ -2318,3 +2318,8 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 ## 2026-12-30 — BUG-041, CHORE-029 — opened (mid BUG-040)
 - Owner: "also on PWA after install its scroll login page make it fix dynamic also give link to redirect admin login". Two items: BUG-041 (scroll) and CHORE-029 (link).
 - By: agent
+
+## 2026-12-30 — BUG-040, BUG-041, CHORE-029 — V1 green; V2 round 1: CHANGES REQUESTED
+- V1 at 785a6b8 (own worktree + DB): RC=0. V2 gate: RC=1, `cors.integration` GET /health 200→404 (BUG-014 family; no backend file in the diff), so its web suite did not run.
+- V2 P2 (BUG-041): `overscroll-none` blocked panning a zoomed page → removed. P3 (CHORE-029): invite code lost on the round trip → carried in the URL. P3: browser evidence added to the BUG-041 report.
+- By: agent

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { requestAdminOtp, verifyAdminOtp } from './auth.api';
 import { useAuthStore } from './auth.store';
@@ -31,6 +31,8 @@ type Step = 'phone' | 'code' | 'whatsapp';
  */
 export function AdminLoginPage() {
   const navigate = useNavigate();
+  // Not used to sign in (see above): only handed back to the resident door it came from.
+  const [searchParams] = useSearchParams();
   const login = useAuthStore((state) => state.login);
 
   const [step, setStep] = useState<Step>('phone');
@@ -179,7 +181,7 @@ export function AdminLoginPage() {
                 </Button>
               </>
             )}
-            <OtherDoor question="Not an administrator?" to="/onboard">
+            <OtherDoor question="Not an administrator?" to="/onboard" inviteCode={searchParams.get('code') ?? ''}>
               Resident sign-in
             </OtherDoor>
           </form>

@@ -22,4 +22,12 @@ document scrolls. Neither page allowed for the status bar and home bar insets th
 ## Fix
 
 - One `AuthScreen` shell for both pages, pinned to the viewport (`fixed inset-0`), so the document has
-  nothing to scroll. Insets are padding; overscroll does not bounce.
+  nothing to scroll. Insets are padding.
+- On short screens the header gives up space first (740px), then its tagline (680px).
+- V2 P2: `overscroll-none` was dropped; it stopped a pinch-zoomed page panning to the form.
+
+## Browser evidence (jsdom has no layout, so the tests cannot show this)
+
+Headless Chrome phone emulation, all three resident steps (invite, phone, code + name): document overflow 0
+everywhere; inner overflow 0 at 390x844, 375x667 and 360x640. At 320x568 the code step scrolls 53px inside.
+Not yet checked in the installed app on a real phone, nor with the software keyboard.

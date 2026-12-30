@@ -28,7 +28,9 @@ describe('sign-in screens', () => {
 
   it.each(['/onboard', '/admin/login'])('%s is pinned to the visible screen, never 100vh (BUG-041)', (path) => {
     const { container } = renderAt(path);
-    expect(screen.getByTestId('auth-screen')).toHaveClass('fixed', 'inset-0', 'overflow-y-auto', 'overscroll-none');
+    expect(screen.getByTestId('auth-screen')).toHaveClass('fixed', 'inset-0', 'overflow-y-auto');
+    // Blocking overscroll also blocks panning a zoomed page to the form (V2 P2).
+    expect(screen.getByTestId('auth-screen').className).not.toMatch(/overscroll-/);
     expect(container.innerHTML).not.toContain('min-h-screen');
   });
 
@@ -38,5 +40,23 @@ describe('sign-in screens', () => {
     expect(screen.getByRole('heading', { name: 'Your admin number' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Resident sign-in' }));
     expect(screen.getByRole('heading', { name: 'Enter your invite code' })).toBeInTheDocument();
+  });
+
+  it('keeps the invite code across a trip to the admin door and back (CHORE-029 V2)', () => {
+    renderAt('/onboard?code=AB12CD34');
+    fireEvent.click(screen.getByRole('link', { name: 'Admin sign-in' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Resident sign-in' }));
+    expect(screen.getByLabelText('Invite code')).toHaveValue('AB12CD34');
+  });
+
+  it('keeps a typed invite code too, and never carries a malformed one', () => {
+    renderAt('/onboard');
+    const admin = () => screen.getByRole('link', { name: 'Admin sign-in' });
+    fireEvent.change(screen.getByLabelText('Invite code'), { target: { value: 'AB1' } });
+    expect(admin()).toHaveAttribute('href', '/admin/login');
+    fireEvent.change(screen.getByLabelText('Invite code'), { target: { value: 'ZX98YW76' } });
+    fireEvent.click(admin());
+    fireEvent.click(screen.getByRole('link', { name: 'Resident sign-in' }));
+    expect(screen.getByLabelText('Invite code')).toHaveValue('ZX98YW76');
   });
 });

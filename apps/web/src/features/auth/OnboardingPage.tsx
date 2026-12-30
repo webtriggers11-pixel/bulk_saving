@@ -230,7 +230,7 @@ export function OnboardingPage() {
                 </>
               )}
             </Button>
-            <OtherDoor question="Society administrator?" to="/admin/login">
+            <OtherDoor question="Society administrator?" to="/admin/login" inviteCode={inviteCode}>
               Admin sign-in
             </OtherDoor>
           </form>
