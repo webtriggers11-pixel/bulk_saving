@@ -2323,3 +2323,7 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - V1 at 785a6b8 (own worktree + DB): RC=0. V2 gate: RC=1, `cors.integration` GET /health 200→404 (BUG-014 family; no backend file in the diff), so its web suite did not run.
 - V2 P2 (BUG-041): `overscroll-none` blocked panning a zoomed page → removed. P3 (CHORE-029): invite code lost on the round trip → carried in the URL. P3: browser evidence added to the BUG-041 report.
 - By: agent
+
+## 2026-12-30 — BUG-040, BUG-041, CHORE-029 — V2 approved; close (V3 next)
+- V2 round 2 at 3a7ed6b: APPROVED, reviewer gate RC=0 (site 71, backend 698, web 872). Zoom-pan and invite round trip re-tested in headless Chrome. Registry → done before V3.
+- By: agent

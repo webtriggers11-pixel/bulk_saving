@@ -1,6 +1,6 @@
 # BUG-040 — Install popup ignores the theme colour and is misaligned
 
-**Status:** in-progress · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** owner
+**Status:** done · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** owner
 
 ## Observed vs expected
 
@@ -30,4 +30,5 @@ ask): behaviour unchanged: timing, snooze, platforms, steps.
 
 ## Fix
 
+- **Commit:** c2641b1; V2 APPROVED at 3a7ed6b
 - `Toast` gains `tone="accent"`, `icon` and `actionPlacement="below"`; other toasts are unchanged.

@@ -1,6 +1,6 @@
 # BUG-041 — Sign-in page scrolls in the installed app
 
-**Status:** in-progress · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** owner
+**Status:** done · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** owner
 
 ## Observed vs expected
 
@@ -21,6 +21,7 @@ document scrolls. Neither page allowed for the status bar and home bar insets th
 
 ## Fix
 
+- **Commit:** 785a6b8, 3a7ed6b; V2 APPROVED at 3a7ed6b
 - One `AuthScreen` shell for both pages, pinned to the viewport (`fixed inset-0`), so the document has
   nothing to scroll. Insets are padding.
 - On short screens the header gives up space first (740px), then its tagline (680px).
