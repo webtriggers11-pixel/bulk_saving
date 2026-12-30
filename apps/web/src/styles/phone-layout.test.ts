@@ -1,13 +1,14 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource, toPosix } from '../test/source-files';
 
 /**
  * BUG-015 — phone-width layout guards. jsdom does no layout, so these pin the STRUCTURE
  * that keeps three screens readable at 360px; the widths themselves were measured in a
  * real browser (LOG, 2026-10-19). A change here should be re-measured the same way.
  */
-const src = (p: string) => readFileSync(join(process.cwd(), 'src/features', p), 'utf8');
+const src = (p: string) => readSource(join(process.cwd(), 'src/features', p));
 
 describe('phone layout (BUG-015)', () => {
   it('a service row keeps its price under the text, not in a fixed column beside it', () => {
@@ -46,18 +47,18 @@ describe('one platform, one rhythm (BUG-016)', () => {
     readdirSync(dir).flatMap((entry) => {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) return files(path);
-      return /\.tsx$/.test(entry) && !/\.test\./.test(entry) ? [path] : [];
+      return /\.tsx$/.test(entry) && !/\.test\./.test(entry) ? [toPosix(path)] : [];
     });
   const resident = files(join(process.cwd(), 'src/features')).filter((f) => !f.includes('/admin/'));
 
   it('cards use 18px or 22px padding — nothing in between, and no padding presets', () => {
     const odd = resident.flatMap((f) => {
-      const source = readFileSync(f, 'utf8');
+      const source = readSource(f);
       const arbitrary = [...source.matchAll(/\bp-\[(\d+)px\]/g)].filter((m) => !['18', '22'].includes(m[1]));
       // Token paddings on a card surface, and Card presets (16/20/24/28px), slipped past the
       // arbitrary-value check (V2 P3-2).
       const tokens = [...source.matchAll(/(?:surface-(?:solid|glass|tint|accent)[^"]*\bp-[4-7]\b|<Card[^>]*\bp-[4-7]\b|padding="(?:tight|snug|default|roomy)")/g)];
-      return [...arbitrary, ...tokens].map((m) => `${f.replace(process.cwd(), '')}: ${m[0].slice(0, 60)}`);
+      return [...arbitrary, ...tokens].map((m) => `${f.replace(toPosix(process.cwd()), '')}: ${m[0].slice(0, 60)}`);
     });
     expect(odd).toEqual([]);
   });
@@ -65,14 +66,14 @@ describe('one platform, one rhythm (BUG-016)', () => {
   it('row and tile icon boxes are 44px; only lead cards carry the 52px mark', () => {
     const LEAD = ['features/home/HomePage.tsx', 'features/home/HomeSkeleton.tsx'];
     const odd = resident.flatMap((f) =>
-      [...readFileSync(f, 'utf8').matchAll(/\bh-\[(\d+)px\] w-\[\1px\]/g)]
+      [...readSource(f).matchAll(/\bh-\[(\d+)px\] w-\[\1px\]/g)]
         .filter((m) => !(m[1] === '52' && LEAD.some((lead) => f.endsWith(lead))))
         .filter((m) => Number(m[1]) >= 40 && Number(m[1]) <= 56)
-        .map((m) => `${f.replace(process.cwd(), '')}: ${m[0]}`),
+        .map((m) => `${f.replace(toPosix(process.cwd()), '')}: ${m[0]}`),
     );
     // Token sizes too: h-12 w-12 (48px) on a non-lead card slipped past (V2 P3-2).
     const tokens = resident.flatMap((f) =>
-      [...readFileSync(f, 'utf8').matchAll(/\bh-(10|12|13|14) w-\1\b/g)].map((m) => `${f.replace(process.cwd(), '')}: ${m[0]}`),
+      [...readSource(f).matchAll(/\bh-(10|12|13|14) w-\1\b/g)].map((m) => `${f.replace(toPosix(process.cwd()), '')}: ${m[0]}`),
     );
     expect([...odd, ...tokens]).toEqual([]);
   });
@@ -85,7 +86,7 @@ describe('one platform, one rhythm (BUG-016)', () => {
   });
 
   it('fact tiles push their value to the bottom, so values in a row line up', () => {
-    const fact = readFileSync(join(process.cwd(), 'src/components/ui/fact.tsx'), 'utf8');
+    const fact = readSource(join(process.cwd(), 'src/components/ui/fact.tsx'));
     expect(fact).toMatch(/rounded-inset flex flex-col px-3\.5 py-3/);
     expect(fact).toMatch(/num mt-auto pt-1\.5/);
   });

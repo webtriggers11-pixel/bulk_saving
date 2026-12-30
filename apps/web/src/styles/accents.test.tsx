@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,11 +6,12 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Sparkles } from '../components/ui/sparkles';
 import { LEGACY, PALETTES } from '../lib/appearance';
+import { readSource, toPosix } from '../test/source-files';
 
 /**
  * FEAT-019 (ADR-0031) — one Vercel look, seven accent pairs, and the micro-interactions.
  */
-const css = readFileSync(join(process.cwd(), 'src/styles/theme.css'), 'utf8');
+const css = readSource(join(process.cwd(), 'src/styles/theme.css'));
 
 type RGB = [number, number, number];
 function block(selector: string): Record<string, RGB> {
@@ -82,8 +83,8 @@ describe('accents — seven pairs over the neutral Vercel base (AC2)', () => {
       for (const entry of readdirSync(dir)) {
         const path = join(dir, entry);
         if (statSync(path).isDirectory()) walk(path);
-        else if (/\.tsx$/.test(entry) && !/\.test\./.test(entry) && /text-on-fill\/\d/.test(readFileSync(path, 'utf8'))) {
-          offenders.push(path.replace(process.cwd(), ''));
+        else if (/\.tsx$/.test(entry) && !/\.test\./.test(entry) && /text-on-fill\/\d/.test(readSource(path))) {
+          offenders.push(toPosix(path).replace(toPosix(process.cwd()), ''));
         }
       }
     };
@@ -92,7 +93,7 @@ describe('accents — seven pairs over the neutral Vercel base (AC2)', () => {
   });
 
   it('the pre-paint script knows the same accents and migrations as appearance.ts (V2 P3-3)', () => {
-    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const html = readSource(join(process.cwd(), 'index.html'));
     const accents = /var ACCENTS = (\[[^\]]*\]);/.exec(html)?.[1];
     const legacy = /var LEGACY = (\{[^}]*\});/.exec(html)?.[1];
     expect(JSON.parse(accents!.replace(/'/g, '"'))).toEqual([...PALETTES]);
@@ -196,7 +197,7 @@ describe('FEAT-019 V2 round 2', () => {
   it.each(PALETTES)(
     '%s: the on-accent ghost button (update banner) keeps 4.5:1 at rest and on hover, day and night',
     (accent) => {
-      const source = readFileSync(join(process.cwd(), 'src/components/ui/button.tsx'), 'utf8');
+      const source = readSource(join(process.cwd(), 'src/components/ui/button.tsx'));
       const ghost = /onAccent: \{[\s\S]*?ghost: '([^']+)'/.exec(source)?.[1] ?? '';
       expect(ghost, 'no wash that LIGHTENS the fill under the text').not.toMatch(/bg-on-fill/);
       expect(ghost).toContain('hover:bg-shade/15');
@@ -222,7 +223,7 @@ describe('FEAT-019 V2 round 2', () => {
     ['teal', 'lagoon'],
     ['ocean', 'ocean'],
   ])('the real pre-paint script maps a stored %s to %s', (stored, accent) => {
-    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const html = readSource(join(process.cwd(), 'index.html'));
     const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
     expect(script).toContain('data-accent');
     localStorage.setItem('bulk:palette', stored);

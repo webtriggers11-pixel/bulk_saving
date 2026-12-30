@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -7,10 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { useAuthStore } from '../features/auth/auth.store';
 import { Button } from '../components/ui/button';
+import { readSource, toPosix } from '../test/source-files';
 
-const WEB = process.cwd();
-const css = readFileSync(join(WEB, 'src/styles/theme.css'), 'utf8');
-const tailwind = readFileSync(join(WEB, 'tailwind.config.js'), 'utf8');
+const WEB = toPosix(process.cwd());
+const css = readSource(join(WEB, 'src/styles/theme.css'));
+const tailwind = readSource(join(WEB, 'tailwind.config.js'));
 
 /**
  * Every app source file. Admin was exempt while FEAT-011 ran; CHORE-008 put it on
@@ -25,7 +26,7 @@ function appSources(): string[] {
       if (statSync(path).isDirectory()) {
         walk(path);
       } else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) {
-        files.push(path);
+        files.push(toPosix(path));
       }
     }
   };
@@ -37,7 +38,7 @@ describe('AC2 — tokens, not literals', () => {
   it('no component hard-codes a colour', () => {
     const offenders: string[] = [];
     for (const file of appSources()) {
-      const source = readFileSync(file, 'utf8');
+      const source = readSource(file);
       // A hex, an rgba(), or a Tailwind default-palette colour class. The design
       // system has a token for each of these; using a literal is how a palette
       // silently stops applying to one component.
@@ -69,7 +70,7 @@ describe('AC2 — tokens, not literals', () => {
       /\b(surface-[a-z]+|paint-[a-z]+|animate-[a-z-]+|skeleton(?:-d[0-9])?|bar-fill|card-hover|card-glow|sheen|sweep|ripple|press|stagger|nudge|field-label|field|halo-sweep|num|sr-only-text)(?![a-z0-9-])/g;
     const used = new Set<string>();
     for (const file of appSources()) {
-      for (const [, name] of readFileSync(file, 'utf8').matchAll(OWNED)) {
+      for (const [, name] of readSource(file).matchAll(OWNED)) {
         used.add(name);
       }
     }
@@ -182,7 +183,7 @@ describe('AC5 — motion has one off switch', () => {
 
   it('no component sets an inline animation, so nothing escapes the media query', () => {
     const offenders = appSources().filter((file) => {
-      const source = readFileSync(file, 'utf8');
+      const source = readSource(file);
       return /style=\{\{[^}]*\banimation(?!Delay)/.test(source);
     });
     expect(offenders.map((f) => f.replace(WEB, ''))).toEqual([]);
@@ -205,7 +206,7 @@ describe('AC6 — every control clears the 44px touch floor', () => {
     const REM_STEP = 4; // Tailwind's numeric scale is n * 0.25rem = n * 4px
     const offenders: string[] = [];
     for (const file of appSources()) {
-      const source = readFileSync(file, 'utf8');
+      const source = readSource(file);
       const lineOf = (index: number) => source.slice(0, index).split('\n').length;
       // `(?![/\d])` so `w-1/2` is not read as `w-1` (4px) and falsely flagged.
       for (const match of source.matchAll(/(?:min-)?([hw])-(?:\[(\d+)px\]|(\d+(?:\.\d+)?))(?![/\d])\b/g)) {
@@ -380,7 +381,7 @@ describe('FEAT-016 AC3 — no light-only colour outside the accent fills', () =>
     const counts: Record<string, number> = {};
     for (const file of appSources()) {
       const rel = file.replace(/^.*\/src\//, '');
-      const source = readFileSync(file, 'utf8');
+      const source = readSource(file);
       for (const match of source.matchAll(WHITE)) {
         const line = source.slice(0, match.index ?? 0).split('\n').length;
         const text = source.split('\n')[line - 1].trim();
@@ -396,7 +397,7 @@ describe('FEAT-016 AC3 — no light-only colour outside the accent fills', () =>
   });
 
   it('the pre-paint status-bar colours in index.html are the ground tokens (V2 P2-9)', () => {
-    const html = readFileSync(join(WEB, 'index.html'), 'utf8');
+    const html = readSource(join(WEB, 'index.html'));
     const ground = (selector: string) => {
       const start = css.indexOf(selector);
       const block = css.slice(start, css.indexOf('}', start));
@@ -423,7 +424,7 @@ describe('FEAT-017 — Mono keeps every focus ring and the switch knob (V2 P1-1,
   it('every focus box-shadow utility in a component has a Mono rule that outranks the overrides', () => {
     const used = new Set<string>();
     for (const file of appSources()) {
-      for (const [m] of readFileSync(file, 'utf8').matchAll(/(?<![a-z-])(?:group-)?focus(?:-visible)?:shadow-[a-z]+/g)) {
+      for (const [m] of readSource(file).matchAll(/(?<![a-z-])(?:group-)?focus(?:-visible)?:shadow-[a-z]+/g)) {
         used.add(m);
       }
     }

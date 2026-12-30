@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/source-files';
 
 /**
  * The token contract (FEAT-011 AC2/AC3/AC5, ADR-0021).
@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  */
 // Vitest serves `import.meta.url` over http in the jsdom environment, so resolve from cwd
 // (always `apps/web`, per the workspace test script) instead.
-const css = readFileSync(join(process.cwd(), 'src/styles/theme.css'), 'utf8');
+const css = readSource(join(process.cwd(), 'src/styles/theme.css'));
 
 /** The custom properties declared inside one selector's block. */
 function tokensOf(selector: string): Map<string, string> {
@@ -102,7 +102,7 @@ describe('design tokens', () => {
       expect(shared).toMatch(new RegExp(`--radius-${name}: ${px}px;`));
     }
     expect(shared).toMatch(/--font-sans: 'Plus Jakarta Sans'/);
-    const tailwind = readFileSync(join(process.cwd(), 'tailwind.config.js'), 'utf8');
+    const tailwind = readSource(join(process.cwd(), 'tailwind.config.js'));
     expect(tailwind).toContain("card: 'var(--radius-card)'");
     expect(tailwind).toContain("sans: ['var(--font-sans)']");
   });

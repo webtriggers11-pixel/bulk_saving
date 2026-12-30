@@ -2295,3 +2295,18 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - New lead for BUG-014: in all three pairs the run right after an idle stretch failed and the immediate re-run passed.
 - Decision: BUG-037 stays open (the V3 rule needs two identical green runs). Close it once BUG-014 is fixed or a clean pair lands.
 - By: agent (autonomous)
+
+## 2026-12-30 — BUG-038 — opened: backend does not boot from .env.example
+- Owner: "fix the .env.example so the backend starts". Copying `apps/backend/.env.example` to `.env` aborts boot on the blank VAPID keys. Triaged BUG-038 (P2). Report: loop/work/BUG-038-env-example-blocks-boot/report.md
+- By: agent
+
+## 2026-12-30 — BUG-038 — fix; V1 RED (BUG-039, BUG-027); V2/V3 pending
+- Failing test first (.env.example through validateEnv: both VAPID format errors), then the three VAPID_* lines commented out in apps/backend/.env.example; test green.
+- V1 on Windows: lint, typecheck, build, css and dev-only checks passed; site 71, backend 698 passed; web 25 failed / 836 passed, so verify.sh failed. 24 are Windows path/line-ending failures in files this fix does not touch (triaged BUG-039); 1 is OnboardingPage "QUEUED when offline" (BUG-027, known flaky).
+- V2 and V3 not run: the gate cannot go green on this machine until BUG-039 is fixed. BUG-038 stays open. Not committed.
+- Manual check with the dev servers: resident and admin sign-in and their main pages load with no console errors.
+- By: agent
+
+## 2026-12-30 — BUG-039 — opened; fix
+- Owner: "Fix BUG-039". Source-guard tests assumed / paths and LF. Added src/test/source-files.ts (toPosix, toLf, readSource) and used it in primitives, design-system, phone-layout, theme and accents. The 24 failures reproduced in BUG-038 V1 now pass on Windows (7 files, 169 tests). Tests only; no app code.
+- By: agent

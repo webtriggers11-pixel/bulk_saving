@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -12,13 +12,14 @@ import { DataRow, DataRows, DataCell } from './data-rows';
 import { Card } from './card';
 import { Button } from './button';
 import { Input } from './input';
+import { readSource, toPosix } from '../../test/source-files';
 
 /** Every app source file (no tests), for the structural assertions below. */
 function sourcesUnderSrc(dir = join(process.cwd(), 'src'), out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) sourcesUnderSrc(path, out);
-    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(path);
+    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(toPosix(path));
   }
   return out;
 }
@@ -173,13 +174,13 @@ describe('DataRows', () => {
 });
 
 describe('AC2 — a shape is owned by one file', () => {
-  const SRC = join(process.cwd(), 'src');
+  const SRC = toPosix(join(process.cwd(), 'src'));
 
   function sourcesUnder(dir: string, out: string[] = []): string[] {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) sourcesUnder(path, out);
-      else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(path);
+      else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(toPosix(path));
     }
     return out;
   }
@@ -203,15 +204,15 @@ describe('AC2 — a shape is owned by one file', () => {
   it('the tiny uppercase label is a token, not a string four files retype', () => {
     const offenders = sourcesUnderSrc().filter((file) =>
       /text-\[10px\] font-extrabold uppercase tracking-\[0\.12em\] text-ink-soft/.test(
-        readFileSync(file, 'utf8'),
+        readSource(file),
       ),
     );
-    expect(offenders.map((f) => f.replace(process.cwd(), ''))).toEqual([]);
+    expect(offenders.map((f) => f.replace(toPosix(process.cwd()), ''))).toEqual([]);
   });
 
   it.each(SHAPES)('%s exists only in %s', (_shape, owner, markup) => {
     const offenders = sourcesUnder(SRC)
-      .filter((file) => markup.test(readFileSync(file, 'utf8')))
+      .filter((file) => markup.test(readSource(file)))
       .map((file) => file.replace(`${SRC}/`, ''));
     expect(offenders).toEqual([owner]);
   });
@@ -222,7 +223,7 @@ describe('the dependency rule (ADR-0022)', () => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) sources(path, out);
-      else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(path);
+      else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(toPosix(path));
     }
     return out;
   }
@@ -237,9 +238,9 @@ describe('the dependency rule (ADR-0022)', () => {
     '%s never imports from features — this is the rule that rots first',
     (folder) => {
       const offenders = sources(join(process.cwd(), folder)).filter((file) =>
-        REACHES_INTO_FEATURES.test(readFileSync(file, 'utf8')),
+        REACHES_INTO_FEATURES.test(readSource(file)),
       );
-      expect(offenders.map((f) => f.replace(process.cwd(), ''))).toEqual([]);
+      expect(offenders.map((f) => f.replace(toPosix(process.cwd()), ''))).toEqual([]);
     },
   );
 
@@ -277,11 +278,11 @@ describe('Card padding is a prop, not a className (V2 P1-1)', () => {
     // Every Card in the app either takes the prop or declares padding="none".
     const offenders: string[] = [];
     for (const file of sourcesUnderSrc()) {
-      const source = readFileSync(file, 'utf8');
+      const source = readSource(file);
       for (const match of source.matchAll(/<Card\b[^>]*>/gs)) {
         const tag = match[0];
         if (/className="[^"]*\bp-(\[|\d)/.test(tag) && !/padding="none"/.test(tag)) {
-          offenders.push(`${file.replace(process.cwd(), '')}: ${tag.slice(0, 60)}…`);
+          offenders.push(`${file.replace(toPosix(process.cwd()), '')}: ${tag.slice(0, 60)}…`);
         }
       }
     }
