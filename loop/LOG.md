@@ -2399,3 +2399,13 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - V1 at snapshot 21c2d4e (21:42–21:51): not green. Two cases in `service-due.integration.spec.ts` asked for limit=100 where the maximum is 50. Stopped at 29 of 75 backend suites to test the corrected code instead; the web tests had not run.
 - V2 reading (independent reviewer): no blocking defect, 8 small findings, all fixed: no due message after a reminder already sent that day or with news of a group buy opened overnight, one run at a time per society, not delivered on a later day, button names for screen readers, two texts, ARCHITECTURE.md.
 - By: agent
+
+## 2026-12-31 — FEAT-054, FEAT-056 — V2 approved, V3 identical; CLOSED
+- V2 (independent reviewer), own whole gate at snapshot 08e4fa5 (21:55:57–22:08:43): EXIT 1. Site 71 and backend 984 passed; web 987 passed, 6 failed. All six were mistakes in new tests: five looked for a button name without the space before the colon, one had a `beforeEach` that returned its mock, which Vitest then called as clean-up. No product defect. Fixed.
+- V3 at 2bdaeda, run by the reviewer back to back, serving as its V2 run too. Run 1 (22:12:23–22:25:08): EXIT 0, site 71, backend 984 (75 suites), web 993 (101 files). Run 2 (22:25:51–22:39:38): EXIT 0, the same totals, suite by suite. Verdict: APPROVED, no open findings.
+- No green V1 run by the implementer: that run was stopped after its first failures, and the reviewer's runs took its place.
+- 2bdaeda is the commit that was tested, on main unchanged. After it only this log and the V boxes.
+- Not verified by anyone: delivery to a real phone, the 10:00 run on a running server (specs only), speed with 1,000 residents.
+- Still possible, by design (ADR-0064): a group buy opened later in the day can bring a 19:00 reminder on the day of a "due again" message.
+- Committed locally, not pushed, not deployed. FEAT-053 and FEAT-055 stay planned.
+- By: agent
