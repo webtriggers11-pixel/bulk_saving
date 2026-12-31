@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { InvitePoster } from './InvitePoster';
-import { fitText, QUIET_MODULES, qrShape, textWidth } from './poster';
+import { estimateWidth, fitText, leadingFor, QUIET_MODULES, qrShape } from './poster';
 
 const link = 'https://app.bulksaving.example/onboard?code=AB23CD45';
 
@@ -41,7 +41,7 @@ describe('fitText', () => {
   ])('%s stays inside the sign with no word lost', (name) => {
     const { size, lines } = fitText(name, box);
     expect(lines.join(' ')).toBe(name);
-    for (const line of lines) expect(textWidth(line) * size).toBeLessThanOrEqual(box.width + 0.01);
+    for (const line of lines) expect(estimateWidth(line) * size).toBeLessThanOrEqual(box.width + 0.01);
     expect(lines.length * size * 1.12).toBeLessThanOrEqual(box.height + 0.01);
   });
 
@@ -49,8 +49,19 @@ describe('fitText', () => {
     expect(fitText('Prestige Shantiniketan Apartments', box).lines).toEqual(['Prestige Shantiniketan', 'Apartments']);
   });
 
-  it('does not count the marks that sit on a letter', () => {
-    expect(textWidth('कि')).toBe(textWidth('क'));
+  it('believes what it is told about widths, not the number of letters (V2 P1)', () => {
+    const { size, lines } = fitText('aa bb', box, (text) => text.length * 10);
+    expect({ size, lines }).toEqual({ size: 6.5, lines: ['aa', 'bb'] });
+  });
+
+  it('gives scripts that stack signs above and below their letters a taller line', () => {
+    for (const name of ['Green Park', "St. Mary's 2 (Phase-1)", 'Café Résidence']) expect(leadingFor(name)).toBe(1.12);
+    for (const name of ['ഗ്രീൻ പാർക്ക്', 'हरित पार्क', 'گرین پارک', 'Green ಪಾರ್ಕ್']) expect(leadingFor(name)).toBe(1.35);
+  });
+
+  it('estimates a sign that takes room of its own as wider than one that sits on its letter', () => {
+    expect(estimateWidth('കു')).toBeGreaterThanOrEqual(estimateWidth('ക'));
+    expect(estimateWidth('കാ')).toBeGreaterThan(estimateWidth('ക'));
   });
 });
 
@@ -64,6 +75,8 @@ describe('InvitePoster (FEAT-058, ADR-0068)', () => {
     expect(poster).toHaveTextContent('app.bulksaving.example/onboard');
     expect(poster).toHaveTextContent('AB23 CD45');
     expect(poster).not.toHaveTextContent('?code=');
+    // The real steps (OnboardingPage): the number by SMS or WhatsApp, then a name.
+    expect(poster).toHaveTextContent(/1Scan it withyour camera2Confirm yourphone number3Add your nameand you're in/);
   });
 
   it('its QR code opens the join link, with the clear border cameras need', () => {
@@ -85,7 +98,7 @@ describe('InvitePoster (FEAT-058, ADR-0068)', () => {
   it('a code of the widest letters still fits its ticket', () => {
     show('Lakeview', 'WWWWWWWW');
     const code = screen.getByText('WWWW WWWW');
-    const right = Number(code.getAttribute('x')) + textWidth('WWWW WWWW') * Number(code.getAttribute('font-size')) + 9 * 0.9;
+    const right = Number(code.getAttribute('x')) + estimateWidth('WWWW WWWW') * Number(code.getAttribute('font-size')) + 9 * 0.9;
     expect(right).toBeLessThan(194);
   });
 

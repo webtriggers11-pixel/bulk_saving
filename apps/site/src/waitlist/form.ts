@@ -14,7 +14,8 @@ async function send(url: string, body: JoinBody): Promise<number | null> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      // Missing before Safari 16 and Chrome 103: those wait as long as the browser does.
+      signal: AbortSignal.timeout?.(TIMEOUT_MS),
     });
     return res.status;
   } catch {
@@ -53,10 +54,14 @@ export function mountWaitlist(root: HTMLElement): void {
     field(name).addEventListener('input', () => {
       field(name).removeAttribute('aria-invalid');
       const out = form.querySelector<HTMLElement>(`#waitlist-${name}-error`);
-      if (out) out.hidden = true;
+      if (!out) return;
+      out.hidden = true;
+      out.textContent = ''; // hidden text is still read out through aria-describedby
     });
   }
 
+  // It ships disabled: without this script the browser would post the form and show raw JSON.
+  button.disabled = false;
   let sending = false;
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

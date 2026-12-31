@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminWaitlistEntryDto, AdminWaitlistSociety, AdminWaitlistSummaryDto } from '@bulk/shared';
 import App from '../../App';
 import { ApiError } from '../../lib/api';
+import { OFFLINE_WAITING_LABEL } from '../../lib/offline';
 import { page } from '../../test/page';
 import { useAuthStore } from '../auth/auth.store';
 import { fetchWaitlist, fetchWaitlistSocieties, fetchWaitlistSummary, removeFromWaitlist } from './admin.api';
@@ -119,6 +120,19 @@ describe('AdminWaitlistPage (FEAT-057)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Asha Rao from the waitlist' }));
     fireEvent.click(screen.getByTestId('confirm-yes'));
     expect(await screen.findByText('They are no longer on the waitlist.')).toBeInTheDocument();
+  });
+
+  it('removing while offline says it is waiting, not that it is busy', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Asha Rao from the waitlist' }));
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(screen.getByTestId('confirm-yes'));
+      expect(await screen.findByText(OFFLINE_WAITING_LABEL)).toBeInTheDocument();
+      expect(removeFromWaitlist).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('an empty waitlist says so once and shows no empty panels', async () => {

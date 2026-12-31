@@ -24,6 +24,15 @@ const words = (text: string): string[] =>
     .match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
 /**
+ * The longest each half of a key gets. Folding can make text longer (one Arabic ligature becomes
+ * eighteen letters), and the admin's filters and cursors only take keys up to 200.
+ */
+const KEY_NAME_MAX = 80;
+const KEY_CITY_MAX = 60;
+/** By whole characters: half a surrogate pair cannot be stored. */
+const cut = (text: string, max: number): string => Array.from(text).slice(0, max).join('');
+
+/**
  * One key for the ways people write the same society (FEAT-057, ADR-0067): "Green Park Society,
  * Bangalore" and "greenpark, Bengaluru" are one. Only spelling is folded; two societies whose
  * names differ by a word ("Green Park Phase 2") stay apart. The rows keep what was written.
@@ -33,7 +42,7 @@ export function societyKeyOf(society: string, city: string): string {
   const telling = all.filter((word) => !FILLER.has(word));
   const name = (telling.length > 0 ? telling : all).join('');
   const place = words(city.split(',')[0] ?? '').join('');
-  return `${name}|${CITY_ALIASES[place] ?? place}`;
+  return `${cut(name, KEY_NAME_MAX)}|${cut(CITY_ALIASES[place] ?? place, KEY_CITY_MAX)}`;
 }
 
 /** The slug the page sends for a service we do not list. */

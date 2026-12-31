@@ -85,6 +85,12 @@ describe('Waitlist (integration, needs DB + Redis)', () => {
       expect(rows[0]).toMatchObject({ services: ['pest-control'], committee: true, source: 'instagram' });
     });
 
+    it('takes out characters the database cannot hold instead of failing on them (V2)', async () => {
+      await join(body({ name: 'A\u0000sha', society: 'Green\u0007 Park \uD800' })).expect(200);
+      expect(await prisma.waitlistEntry.findFirstOrThrow({ where: { city } })).toMatchObject({ name: 'A sha', societyName: 'Green Park' });
+      await join(body({ name: '\u0000' })).expect(400);
+    });
+
     it('two taps at once are one person', async () => {
       const service = app.get(WaitlistService);
       const one = body();
@@ -190,7 +196,8 @@ describe('Waitlist (integration, needs DB + Redis)', () => {
 
     it('pages societies without repeating or losing one, with the longest names allowed', async () => {
       const long = 'Z'.repeat(80);
-      for (const society of [`${long.slice(0, 79)}1`, `${long.slice(0, 79)}2`, 'Short One']) await join(body({ society })).expect(200);
+      // The ligature unfolds to eighteen letters: its key once grew past what a cursor may hold.
+      for (const society of [`${long.slice(0, 79)}1`, `${long.slice(0, 79)}2`, '\uFDFA'.repeat(80), 'Short One']) await join(body({ society })).expect(200);
       const seen: string[] = [];
       let cursor: string | null = null;
       do {
@@ -200,7 +207,9 @@ describe('Waitlist (integration, needs DB + Redis)', () => {
         cursor = page.nextCursor;
       } while (cursor);
       expect(new Set(seen).size).toBe(seen.length);
-      expect(seen.filter((key) => key.includes('testpur'))).toHaveLength(3);
+      const ours = seen.filter((key) => key.includes('testpur'));
+      expect(ours).toHaveLength(4);
+      for (const key of ours) await get(`/admin/waitlist?society=${encodeURIComponent(key)}`).expect(200);
     });
 
     it('sums up people, societies, services and where they came from', async () => {

@@ -26,7 +26,7 @@ ADR-0043 named "a request for printed branding" as its revisit trigger, and the 
 - `InvitePoster` draws everything. `--poster-*` tokens hold its colours and follow neither the accent nor the night scheme.
 - `@page { size: A4; margin: 0 }` is in the page only while a society is open, so other pages print as before. Words stay at least 12 mm from the edge, because home printers cannot reach it.
 - The poster's QR code uses error correction Q (about 25% may be damaged), dark blue on white, with a border of 4 squares. The small one on the page stays at M.
-- SVG text does not wrap, so `fitText` estimates widths and picks the size and the lines. The estimate runs a little wide on purpose.
+- SVG text does not wrap, so `fitText` picks the size and the lines, from widths measured on a canvas in the poster's own font, again once that font has loaded. The first version estimated widths per letter; the review showed Malayalam and Tamil names running off the page.
 - The page warns when the join link is `localhost` or an address on the home network: such a poster cannot work for anybody else.
 
 ## Consequences

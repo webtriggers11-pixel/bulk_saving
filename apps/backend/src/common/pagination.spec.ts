@@ -14,6 +14,7 @@ const PAGED = [
   'modules/catalog/catalog.service.ts',
   'modules/catalog/catalog-admin.service.ts',
   'modules/vendors/vendors.service.ts',
+  'modules/waitlist/waitlist.service.ts',
 ];
 
 describe('pagination', () => {

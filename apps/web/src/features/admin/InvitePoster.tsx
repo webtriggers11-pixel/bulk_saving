@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { fitText, QUIET_MODULES, qrShape } from './poster';
+import { useEffect, useState, type ReactNode } from 'react';
+import { fitText, leadingFor, POSTER_FONT, QUIET_MODULES, qrShape } from './poster';
 import { spacedCode } from './invitation';
 
 /**
@@ -138,8 +138,11 @@ function Bubble({ x, y, width, text, tail }: { x: number; y: number; width: numb
 /** The society's name on the roof, with a row of lamps around it like a cinema front. */
 function RoofSign({ name }: { name: string }) {
   const box = { x: 32, y: 74, width: 146, height: 25 };
-  const fitted = fitText(name, { width: box.width - 16, height: box.height - 5.5, max: 15, lines: 3 });
-  const step = fitted.size * 1.12;
+  const leading = leadingFor(name);
+  // Latin letters leave part of their line empty, so its lines may run a little closer to the lamps.
+  const height = box.height - (leading > 1.2 ? 7.5 : 5.5);
+  const fitted = fitText(name, { width: box.width - 16, height, max: 15, lines: 3, leading });
+  const step = fitted.size * leading;
   // The letters' own middle is about a third of an em above the baseline.
   const first = box.y + box.height / 2 - ((fitted.lines.length - 1) * step) / 2 + fitted.size * 0.35;
   // Lamps on a 24 x 4 grid, on its edge only, white and yellow in turn.
@@ -171,8 +174,8 @@ function RoofSign({ name }: { name: string }) {
 function Steps() {
   const steps = [
     ['Scan it with', 'your camera'],
-    ['Enter your', 'phone number'],
-    ['Type the code', 'we text you'],
+    ['Confirm your', 'phone number'],
+    ['Add your name', "and you're in"],
   ];
   return (
     <>
@@ -205,13 +208,30 @@ function Ticket({ link, code }: { link: string; code: string }) {
   );
 }
 
+/** Draws again once the font is there: until then the text was measured in the one standing in for it. */
+function useFontReady(text: string) {
+  const [, setReady] = useState('');
+  useEffect(() => {
+    let live = true;
+    document.fonts?.load(`800 100px ${POSTER_FONT}`, text).then(
+      () => live && setReady(text),
+      () => undefined, // offline: the stand-in font is what will print, and it was measured
+    );
+    return () => {
+      live = false;
+    };
+  }, [text]);
+}
+
 export function InvitePoster({ society, link, className }: { society: { name: string; inviteCode: string }; link: string; className?: string }) {
+  useFontReady(`${society.name} ${society.inviteCode} ${link}`);
   const qr = qrShape(link);
   const total = qr.size + QUIET_MODULES * 2;
   const unit = PANEL.size / total;
   return (
     <svg
       viewBox="0 0 210 297"
+      fontFamily={POSTER_FONT}
       role="img"
       aria-label={`Poster: ${society.name}, scan to join Bulk Saving`}
       className={className}

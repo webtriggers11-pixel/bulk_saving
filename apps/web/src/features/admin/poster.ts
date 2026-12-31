@@ -29,32 +29,57 @@ export function qrShape(text: string): { size: number; path: string } {
   return { size, path };
 }
 
+/** The poster's own type, so that the preview, the print and the measuring agree. */
+export const POSTER_FONT = "'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif";
+
+/** Width of bold text in ems. */
+export type Measure = (text: string) => number;
+
+let canvas: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Measured with the font that will draw it. No table of guesses can do this for every script: a
+ * Malayalam name can be twice as wide as a Hindi one with as many letters. Where there is no
+ * canvas (tests), the estimate below.
+ */
+export const measureText: Measure = (text) => {
+  if (canvas === undefined) canvas = 'fonts' in document ? document.createElement('canvas').getContext('2d') : null;
+  if (!canvas) return estimateWidth(text);
+  canvas.font = `800 100px ${POSTER_FONT}`;
+  return canvas.measureText(text).width / 100;
+};
+
 const NARROW = /[iljtfrI1.,:;'’|!()[\]-]/;
 const WIDE = /[mwMW@%&]/;
 
-/** About how wide bold text is, in ems. A little generous, so that text never leaves its box. */
-export function textWidth(text: string): number {
+/** About how wide bold text is, in ems, on the generous side. */
+export function estimateWidth(text: string): number {
   let width = 0;
   for (const char of text) {
-    if (/\p{M}/u.test(char)) continue; // marks sit on the letter before them
+    if (/\p{Mn}/u.test(char)) continue; // sits on the letter before it; a \p{Mc} takes room of its own
     if (char === ' ') width += 0.3;
     else if (WIDE.test(char)) width += 1;
     else if (NARROW.test(char)) width += 0.42;
     else if (/[A-Z0-9]/.test(char)) width += 0.76;
     else if (/[a-z]/.test(char)) width += 0.64;
-    else width += 0.85; // Devanagari, Tamil and the rest
+    else width += 1.1; // every other script
   }
   return width;
 }
 
+/** Line height, in ems, for a name. Most scripts but Latin stack signs above and below the letters. */
+export function leadingFor(text: string): number {
+  return /[^\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}]/u.test(text) ? 1.35 : 1.12;
+}
+
 /** Cuts words into at most `count` lines, as even as they can be. */
-function balance(words: string[], count: number): string[] {
+function balance(words: string[], count: number, measure: Measure): string[] {
   if (count <= 1 || words.length <= 1) return [words.join(' ')];
   let best: string[] = [words.join(' ')];
-  let bestWidth = textWidth(best[0]);
+  let bestWidth = measure(best[0]);
   for (let cut = 1; cut < words.length; cut += 1) {
-    const lines = [words.slice(0, cut).join(' '), ...balance(words.slice(cut), count - 1)];
-    const width = Math.max(...lines.map(textWidth));
+    const lines = [words.slice(0, cut).join(' '), ...balance(words.slice(cut), count - 1, measure)];
+    const width = Math.max(...lines.map(measure));
     if (width < bestWidth) [best, bestWidth] = [lines, width];
   }
   return best;
@@ -64,13 +89,14 @@ function balance(words: string[], count: number): string[] {
 export function fitText(
   text: string,
   box: { width: number; height: number; max: number; lines: number; leading?: number },
+  measure: Measure = measureText,
 ): { size: number; lines: string[] } {
   const leading = box.leading ?? 1.12;
   const words = text.trim().split(/\s+/);
   let best = { size: 0, lines: [text.trim()] };
   for (let count = 1; count <= box.lines; count += 1) {
-    const lines = balance(words, count);
-    const size = Math.min(box.max, box.width / Math.max(...lines.map(textWidth), 1), box.height / (lines.length * leading));
+    const lines = balance(words, count, measure);
+    const size = Math.min(box.max, box.width / Math.max(...lines.map(measure), 1), box.height / (lines.length * leading));
     if (size > best.size + 0.01) best = { size, lines };
   }
   return best;

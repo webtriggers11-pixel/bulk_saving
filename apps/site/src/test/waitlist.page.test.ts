@@ -72,6 +72,12 @@ describe('the way in, and what goes out', () => {
     expect((home.match(/href="\/waitlist"/g) ?? []).length).toBe(3);
   });
 
+  it('the home page still loads its scenes and motion, and the waitlist page does not', async () => {
+    const home = await container.renderToString(Index, { request: new Request(`${site}/`) });
+    expect(home).toContain('HomeScripts.astro');
+    expect(page).not.toContain('HomeScripts.astro');
+  });
+
   it('the form sends exactly the fields the API reads', () => {
     const shared = readFileSync(fileURLToPath(new URL('../../../../packages/shared/src/index.ts', import.meta.url)), 'utf8');
     const block = /export interface JoinWaitlistBody \{([\s\S]*?)\n\}/.exec(shared)?.[1] ?? '';

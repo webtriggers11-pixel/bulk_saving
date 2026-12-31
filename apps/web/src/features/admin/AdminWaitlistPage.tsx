@@ -13,7 +13,7 @@ import { ShowMore } from '../../components/ui/show-more';
 import { Skeleton } from '../../components/ui/skeleton';
 import { StatCard } from '../../components/ui/stat';
 import { useDebouncedSearch, useUrlFilters } from '../../lib/filters';
-import { queryStalled } from '../../lib/offline';
+import { OFFLINE_WAITING_LABEL, queryStalled } from '../../lib/offline';
 import { AdminLayout } from './AdminLayout';
 import { PanelError } from './AdminDashboardPage';
 import { errorMessage, formatDateTime } from './adminFormat';
@@ -239,7 +239,7 @@ export function AdminWaitlistPage() {
         title={`Remove ${asking?.name ?? ''} from the waitlist?`}
         consequence="Their name and number are deleted for good."
         confirmLabel="Yes, remove"
-        pendingLabel="Removing…"
+        pendingLabel={remove.isPaused ? OFFLINE_WAITING_LABEL : 'Removing…'}
         keepLabel="Keep them"
         busy={remove.isPending}
         error={remove.isError ? errorMessage(remove.error) : null}

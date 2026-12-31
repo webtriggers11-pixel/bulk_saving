@@ -29,13 +29,17 @@ export type FormErrors = Partial<Record<FieldName, string>>;
 /** The ten digits of an Indian mobile from any way of typing it, or null. The +91 is printed on the field. */
 export function mobileDigits(typed: string): string | null {
   let digits = typed.replace(/\D/g, '');
-  if (digits.startsWith('00')) digits = digits.slice(2);
-  if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
+  // "+65 9123 4567" has ten digits too, and is somebody in Singapore.
+  if (/^[\s(]*(\+|00)/.test(typed)) {
+    digits = digits.replace(/^00/, '');
+    if (!digits.startsWith('91')) return null;
+    digits = digits.slice(2);
+  } else if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
   if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }
 
-const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const oneLine = (text: string): string => text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
 const hasText = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 
 /** The body to send, or what to fix. */

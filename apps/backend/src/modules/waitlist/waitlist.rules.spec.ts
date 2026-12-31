@@ -31,6 +31,15 @@ describe('societyKeyOf (FEAT-057, ADR-0067)', () => {
   });
 });
 
+describe('societyKeyOf length', () => {
+  it('stays short enough for the filters when folding makes the text longer', () => {
+    const key = societyKeyOf('\uFDFA'.repeat(80), '\uFDFA'.repeat(60));
+    expect(Array.from(key)).toHaveLength(80 + 1 + 60);
+    // Letters outside the basic plane are cut whole.
+    expect(societyKeyOf('\u{1D400}\u{20000}'.repeat(60), 'Pune')).not.toMatch(/\p{Cs}/u);
+  });
+});
+
 describe('serviceNameFromSlug', () => {
   it('reads as words when the catalog has no such service', () => {
     expect(serviceNameFromSlug('sofa-shampoo')).toBe('Sofa shampoo');

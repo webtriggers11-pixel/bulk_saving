@@ -211,4 +211,7 @@ signed-in resident their own colour; on another origin it simply defaults to Mon
 3. Set `TRUST_PROXY` (§2) when the API is behind a proxy. Otherwise all visitors share one budget
    of 30 sign-ups an hour.
 
+Also replace `hello@bulksaving.example` in the footer (`apps/site/src/layouts/Base.astro`): the
+form promises that people can ask to be taken off the list, and that is where they will ask.
+
 Then sign up once yourself, look for it at `/admin/waitlist` in the app, and remove it.

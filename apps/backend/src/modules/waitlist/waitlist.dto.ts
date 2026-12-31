@@ -12,8 +12,12 @@ import {
 import { PageQueryDto } from '../../common/pagination';
 import { INDIAN_MOBILE } from '../societies/societies.dto';
 
-/** One line of text: runs of spaces and line breaks become one space. */
-const oneLine = ({ value }: { value: unknown }): unknown => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value);
+/**
+ * One line of text: runs of spaces and line breaks become one space. So do control characters and
+ * halves of a surrogate pair: Postgres cannot store NUL or a lone half, and would answer with a 500.
+ */
+const oneLine = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.replace(/[\s\p{Cc}\p{Cs}]+/gu, ' ').trim() : value;
 
 /** Canonical `+91…` when it is a phone number; otherwise as typed, for the pattern to refuse. */
 const toPhone = ({ value }: { value: unknown }): unknown => (typeof value === 'string' ? (normalisePhone(value) ?? value) : value);

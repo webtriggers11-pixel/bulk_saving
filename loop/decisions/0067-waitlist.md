@@ -32,12 +32,12 @@ Option 1.
 - **`societyKey`** groups spellings: case, spacing, punctuation, "and"/"&", words like "society" and "CHS", and old city names (Bangalore, Bombay). "Green Park Phase 1" and "Phase 2" stay apart. The row keeps what was typed.
 - **The answer is always `{ joined: true }`.** It does not say whether the number was already there.
 - **Budget:** 30 sign-ups an hour per client address, in Redis, with the same helper as the invite check (ADR-0052). Enough for neighbours on one Wi-Fi.
-- **Consent** is a box that starts empty, and the time it was ticked is stored. The API refuses a sign-up without it. The sentence promises two things: numbers are not given to vendors, and anyone can ask to be taken off. Remove in the admin deletes the row.
+- **Consent** is a box that starts empty, and the time it was ticked is stored. The API refuses a sign-up without it. The sentence promises two things: numbers are not given to vendors, and anyone can ask to be taken off. Remove in the admin deletes the row. The only way to ask on the page itself is the contact address in the footer, which is a placeholder until the site goes live (DEPLOY.md §8).
 - **The page** is part of the static site and is told the API's address at build time (`PUBLIC_API_URL`). Built without one, it says sign-ups are not open yet.
 
 ## Consequences
 
-- Numbers are not verified. Anyone can put in someone else's number, or invent one. The damage is one unwanted WhatsApp message, and the totals can be inflated by hand up to the budget. Read the names before you act on a count.
+- Numbers are not verified. Anyone can put in someone else's number, or invent one: the damage is an unwanted WhatsApp message. Anyone who knows a person's number and society can also overwrite that person's name, services and committee mark, because the latest details win. And the totals can be inflated by hand, up to the budget. Read the names before you act on a count.
 - Behind a reverse proxy the budget only works with `TRUST_PROXY` set (ADR-0027). Without it, all visitors share one budget of 30 an hour.
 - The site's origin has to be in `CORS_ORIGINS`.
 - There is a new pile of personal data, with no automatic expiry.

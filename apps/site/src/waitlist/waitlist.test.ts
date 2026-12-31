@@ -15,7 +15,7 @@ describe('mobileDigits', () => {
   it('a number that itself starts with 91 keeps its digits', () => {
     expect(mobileDigits('9198765432')).toBe('9198765432');
   });
-  it.each(['', '98765', '2025551234', '987654321012', 'abc', '+1 415 555 0123'])('%s is refused', (typed) => {
+  it.each(['', '98765', '2025551234', '987654321012', 'abc', '+1 415 555 0123', '+65 9123 4567', '+64 21 123 4567', '0065 9123 4567'])('%s is refused', (typed) => {
     expect(mobileDigits(typed)).toBeNull();
   });
 });

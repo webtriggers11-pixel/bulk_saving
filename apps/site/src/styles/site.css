@@ -383,6 +383,7 @@ canvas {
   }
 }
 .icon-btn {
+  flex: none;
   width: 36px;
   height: 36px;
   display: inline-grid;
@@ -1790,6 +1791,12 @@ html:not(.gsap) .joiner:last-child {
   padding: 0 14px;
   font-size: 0.875rem;
   white-space: nowrap;
+}
+/* The smallest phones keep the brand and the theme switch; the hero has the same link. */
+@media (max-width: 359px) {
+  .nav__join {
+    display: none;
+  }
 }
 .waitlist-page {
   display: grid;

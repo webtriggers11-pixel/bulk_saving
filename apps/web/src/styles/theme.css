@@ -1345,7 +1345,6 @@ html[data-look='vercel'] .focus\:shadow-ring:focus {
   --poster-skin-2: #c68642;
   --poster-skin-3: #a5693a;
   display: block;
-  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
