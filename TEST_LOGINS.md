@@ -51,6 +51,7 @@ The toast only appears when **all** of these are true:
 - The backend has `OTP_DEV_LOG=true` and `NODE_ENV=development`.
 - The browser and the backend are on the **same machine**. The route only answers
   loopback callers, so a phone on the LAN won't get the toast. Type `111111` there instead.
+  (Phones can't reach the dev servers at all by default: see "This machine only" in `STACK.md`.)
 
 If the toast doesn't show, type `111111` by hand. It always verifies in development.
 

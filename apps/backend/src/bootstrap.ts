@@ -114,6 +114,27 @@ export function trustProxyFrom(env: NodeJS.ProcessEnv = process.env): number | s
   return /^\d+$/.test(raw) ? Number(raw) : raw;
 }
 
+/** This machine only. See {@link listenHostFrom}. */
+export const DEFAULT_LISTEN_HOST = '127.0.0.1';
+
+/**
+ * The address the API listens on, from `LISTEN_HOST` (CHORE-030, ADR-0059). Unset or blank:
+ * this machine only, whatever `NODE_ENV` says — a laptop also runs `production` (real-SMS
+ * mode, TEST_LOGINS.md). A container must listen on every address for its published port to
+ * work, so the Docker image sets `LISTEN_HOST=0.0.0.0` itself.
+ *
+ * Not `HOST`: some shells and tools export that as the machine's name.
+ */
+export function listenHostFrom(env: NodeJS.ProcessEnv = process.env): string {
+  return env.LISTEN_HOST?.trim() || DEFAULT_LISTEN_HOST;
+}
+
+/** Starts the server on `PORT` (default 3000) at {@link listenHostFrom}'s address. */
+export async function startListening(app: INestApplication, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const port = env.PORT ? Number(env.PORT) : 3000;
+  await app.listen(port, listenHostFrom(env));
+}
+
 /**
  * Options the app is CREATED with — `main.ts` and the test helper both pass these, for the
  * same reason `configureApp` exists. `rawBody`: the WhatsApp webhook's signature is an HMAC

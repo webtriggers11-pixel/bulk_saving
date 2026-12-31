@@ -57,9 +57,9 @@ a dev web server (`pnpm --filter web dev`), your phone with WhatsApp (+91 84199 
    - *Verify and save* — the API answers Meta's `hub.challenge` itself. Then under *Webhook fields*
      subscribe to **messages**.
    Guide: https://developers.facebook.com/docs/whatsapp/cloud-api/guides/set-up-webhooks
-7. **Sign in from your phone** — open the dev web server on the phone (same Wi-Fi, e.g.
-   `http://<laptop-ip>:5173/onboard`; add that origin to `CORS_ORIGINS` or leave it unset to allow any
-   localhost — for a LAN IP you need `CORS_ORIGINS=http://<laptop-ip>:5173`), invite code `BLUE0002` →
+7. **Sign in from your phone** — the dev servers answer this laptop only, so first open them to your
+   Wi-Fi ("This machine only" in `STACK.md`: `LISTEN_HOST`, `CORS_ORIGINS`, `VITE_API_URL`, `--host`).
+   Then open `http://<laptop-ip>:5173/onboard` on the phone, invite code `BLUE0002` →
    *Continue with WhatsApp* → *Open WhatsApp* → *Send* → tap the number you see on screen → back in
    the browser you are signed in. From a laptop, scan the QR with the phone instead.
 

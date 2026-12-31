@@ -45,6 +45,9 @@ RUN pnpm --filter @bulk/shared build \
 # ---------- runtime ----------
 FROM base AS runtime
 ENV NODE_ENV=production
+# The API listens on 127.0.0.1 unless told otherwise (ADR-0059). Inside a container that would
+# make the published port unreachable, while the in-container healthcheck still passed.
+ENV LISTEN_HOST=0.0.0.0
 
 # node_modules is copied wholesale from the build stage, dev dependencies included.
 #

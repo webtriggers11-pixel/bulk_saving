@@ -1,5 +1,5 @@
 import { plainToInstance, Type } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min, MinLength, ValidateIf, validateSync } from 'class-validator';
+import { IsIn, IsInt, IsIP, IsNotEmpty, IsOptional, IsString, Matches, Max, Min, MinLength, ValidateIf, validateSync } from 'class-validator';
 
 /** Minimum length for any signing/hashing secret. */
 const SECRET_MIN_LENGTH = 16;
@@ -68,6 +68,11 @@ export class EnvironmentVariables {
   @Min(1)
   @Max(65535)
   PORT?: number;
+
+  /** Address the API listens on (ADR-0059). Unset/blank = this machine only; `0.0.0.0` = every address. */
+  @ValidateIf((env: EnvironmentVariables) => (env.LISTEN_HOST ?? '').trim() !== '')
+  @IsIP(undefined, { message: 'LISTEN_HOST must be an IP address, e.g. 0.0.0.0 for every address (unset = this machine only).' })
+  LISTEN_HOST?: string;
 
   @IsOptional()
   @IsString()

@@ -2342,3 +2342,8 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - BUG-041 still needs an owner check in the installed app on a real phone (keyboard included). Not pushed, not deployed.
 - BUG-014 hit 2 of the reviewer's 4 gates today; its fix (c83b4ba) is on the unmerged `feat/pilot-gaps`.
 - By: agent
+
+## 2026-12-31 — CHORE-030 — opened; T1 done
+- Owner: "start all services only open on my laptop no other device", then "Make it the default". Triage: CHORE, P2 (dev infra and config; no user-facing feature).
+- Compose publishes Postgres/Redis on 127.0.0.1; the API listens on 127.0.0.1 unless LISTEN_HOST is set; the production image sets 0.0.0.0. Not keyed on NODE_ENV: the laptop runs production in real-SMS mode. ADR-0059 (High; judgment call). Phone-testing docs updated.
+- By: agent

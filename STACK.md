@@ -29,6 +29,12 @@
 > occupied on the dev machine). Connection strings live in `.env` / `apps/backend/.env`
 > (both gitignored; see `.env.example`). Integration tests require infra to be up.
 
+> **This machine only (ADR-0059).** Postgres, Redis, the API and the Vite/Astro dev servers all
+> listen on loopback, so no other device can open them. To test from a phone on the same Wi-Fi:
+> `LISTEN_HOST=0.0.0.0` and `CORS_ORIGINS=http://<laptop-ip>:5173` for the API,
+> `VITE_API_URL=http://<laptop-ip>:3000` for the web app, and start it with
+> `pnpm --filter web dev --host`. Undo it afterwards. Postgres and Redis stay closed.
+
 > Dev/build commands become live once CHORE-001 scaffolds the apps. `verify.sh`
 > is wired to real lint+test during CHORE-001 — until then it exits non-zero by design.
 
