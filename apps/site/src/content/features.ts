@@ -249,7 +249,7 @@ export const features: Feature[] = [
     what: 'When a group buy opens in your society you’re told, and reminded until the day before it closes. Between 9 PM and 10 AM your phone gets only what can’t wait: your own booking, or a group buy that closes before morning. A bell in the app keeps every message, and you can turn the reminders off.',
     why: 'A neighbour who never heard about it can’t join, and one who gets five messages a day stops reading them.',
     section: 'phone',
-    status: 'coming-soon',
+    status: 'done',
   },
   {
     id: 'FEAT-051',
@@ -257,7 +257,7 @@ export const features: Feature[] = [
     what: 'Operators mark a service as basic once and every society gets it, including new ones from their first day. It can still be turned off for a single society, and it stays off there.',
     why: 'Setting up the same handful of services by hand for each new society is slow, and easy to get wrong.',
     section: 'operators',
-    status: 'coming-soon',
+    status: 'done',
   },
   {
     id: 'FEAT-050',
@@ -265,7 +265,7 @@ export const features: Feature[] = [
     what: 'When a group buy opens for something you asked for, you’re in it with one unit straight away. You get a message, and you can change how many or leave before it closes.',
     why: 'You already said you wanted it. Joining again was an extra step, and a group buy that starts at zero looks empty.',
     section: 'phone',
-    status: 'coming-soon',
+    status: 'done',
   },
   {
     id: 'FEAT-049',

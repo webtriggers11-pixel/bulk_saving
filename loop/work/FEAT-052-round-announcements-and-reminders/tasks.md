@@ -4,4 +4,4 @@
 - [x] T3 API: list, unread count, read, preference
 - [x] T4 Bell, list page, Profile switch
 - [x] T5 Website entry, ADR-0062
-- [ ] V1 · V2 · V3
+- [x] V1 · V2 · V3

@@ -2368,3 +2368,9 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - V1 (15:21:03–15:36:55): both halves EXIT 0. `scripts/verify.sh` ran in two checkouts, each with its own Postgres and Redis, with `--shard=1/2` and `--shard=2/2` added to the test step; no spec file ran twice. Together: site 71, backend 881 (71 suites), web 923 (97 files). Not faster than one whole run, so V2 and V3 are whole runs.
 - V2 second reading: web and basic services APPROVED. Backend: no P1 or P2 left, approval waits for the reviewer's own gate. P3s taken: a message withdrawn while its send job is starting is not sent; the New round page says it is checking, and promises nothing where no round can be opened; four specs made strict enough to fail without their fix.
 - By: agent
+
+## 2026-12-31 — FEAT-050, FEAT-051, FEAT-052 — V2 APPROVED; registry and site entries closed ahead of V3
+- Committed locally as 9cbc369 (all three; not pushed). The CHORE-030 follow-ups and the BUG-038/039 notes are not in it.
+- V2 (independent reviewer) at 9cbc369: APPROVED, no open findings. Its own whole gate (15:39:15–16:06:30): EXIT 0, site 71, backend 881, web 923. The web app and FEAT-051 were approved by the second reviewer, by reading.
+- Not verified by anyone: delivery to a real phone, timing with 1,000 residents, the reminder hours and the night hold on a running server (specs only).
+- By: agent
