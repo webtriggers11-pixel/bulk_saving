@@ -1325,25 +1325,23 @@ html[data-look='vercel'] .focus\:shadow-ring:focus {
 }
 
 /*
- * The society's invite poster (FEAT-058, ADR-0068). Fixed on purpose: it is ink on paper, so it
- * follows neither the palette nor the night scheme. Contrast on the pairs that carry words:
- * ink on sun, paper on ink, red on sun and ink on paper are checked in InvitePoster.test.tsx.
+ * The society's invite poster (FEAT-058, ADR-0068): an evening sky over the society's street.
+ * Fixed on purpose: it is ink on paper, so it follows neither the palette nor the night scheme.
+ * The pairs that carry words are checked for contrast in InvitePoster.test.tsx.
  */
 [data-invite-poster] {
-  --poster-sun: #ffc72c;
-  --poster-ray: #ffd65c;
-  --poster-ink: #1c1446;
+  --poster-night: #120d33;
+  --poster-dusk: #3d1a78;
+  --poster-rose: #d9466f;
+  --poster-dawn: #ffb45e;
+  --poster-far: #8c3a78;
+  --poster-mid: #4e2272;
+  --poster-near: #1f1450;
+  --poster-pane: #2f2168;
+  --poster-lit: #ffcf70;
   --poster-paper: #ffffff;
-  --poster-red: #c8102e;
-  --poster-teal: #00897b;
-  --poster-violet: #6a3fd1;
-  --poster-green: #3a8f3f;
-  --poster-glass: #bfe8ff;
-  --poster-hair: #2a1a14;
-  --poster-grey: #d9d9de;
-  --poster-skin-1: #e8b48a;
-  --poster-skin-2: #c68642;
-  --poster-skin-3: #a5693a;
+  --poster-mist: #d5cdf2;
+  --poster-accent: #6425c9;
   display: block;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;

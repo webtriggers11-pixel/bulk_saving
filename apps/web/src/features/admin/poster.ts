@@ -8,20 +8,33 @@ import QRCode from 'qrcode';
 /** The white border a QR code needs around it to be found by a camera, in modules. */
 export const QUIET_MODULES = 4;
 
+/** The three corner squares a camera looks for are this many modules wide. */
+export const FINDER_MODULES = 7;
+
+/** The square left empty in the middle for our mark, in modules. */
+export const MARK_MODULES = 7;
+
 /**
- * A QR code for `text` as one SVG path. Unlike `useQrCode` it is there on the first render, so a
- * poster can never be printed without it. Level Q survives a quarter of the code being damaged:
- * a poster on a notice board gets creased, taped over and rained on.
+ * A QR code for `text`: one SVG path of its squares, without the three corners and the middle,
+ * which the poster draws itself. Unlike `useQrCode` it is there on the first render, so a poster
+ * can never be printed without it. Level H can lose nearly a third of the code. The mark takes
+ * around 4%, and the rest is for the creases, tape and rain of a notice board.
  */
 export function qrShape(text: string): { size: number; path: string } {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'Q' });
+  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'H' });
   const { size, data } = modules;
+  const far = size - FINDER_MODULES;
+  const from = (size - MARK_MODULES) / 2;
+  const middle = (at: number) => at >= from && at < from + MARK_MODULES;
+  const ours = (row: number, col: number) =>
+    (row < FINDER_MODULES && (col < FINDER_MODULES || col >= far)) || (row >= far && col < FINDER_MODULES) || (middle(row) && middle(col));
+  const dark = (row: number, col: number) => col < size && Boolean(data[row * size + col]) && !ours(row, col);
   let path = '';
   for (let row = 0; row < size; row += 1) {
     for (let col = 0; col < size; col += 1) {
       // One bar per run of dark modules: separate squares print with hairline gaps between them.
       let end = col;
-      while (end < size && data[row * size + end]) end += 1;
+      while (dark(row, end)) end += 1;
       if (end > col) path += `M${col} ${row}h${end - col}v1h${col - end}z`;
       col = end;
     }

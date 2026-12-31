@@ -85,7 +85,9 @@ describe('AdminSocietyDetailPage (FEAT-032)', () => {
     vi.mocked(fetchSociety).mockResolvedValue(occupied);
     renderPage();
     const [preview, printed] = await screen.findAllByRole('img', { name: 'Poster: Lakeview, scan to join Bulk Saving', hidden: true });
-    expect(preview.innerHTML).toBe(printed.innerHTML);
+    // The same but for the ids of the gradients, which must differ on one page.
+    const drawing = (poster: HTMLElement) => poster.innerHTML.replace(/(id="|url\(#)\w+?(sky|glow)/g, '$1$2');
+    expect(drawing(preview)).toBe(drawing(printed));
     // The tests run on localhost, as the owner's laptop does.
     expect(screen.getByTestId('poster-local-link')).toHaveTextContent(new URL(origin).host);
   });

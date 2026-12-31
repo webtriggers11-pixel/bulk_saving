@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { InvitePoster } from './InvitePoster';
-import { estimateWidth, fitText, leadingFor, QUIET_MODULES, qrShape } from './poster';
+import { estimateWidth, FINDER_MODULES, fitText, leadingFor, MARK_MODULES, QUIET_MODULES, qrShape } from './poster';
 
 const link = 'https://app.bulksaving.example/onboard?code=AB23CD45';
 
@@ -18,11 +18,25 @@ function squares(path: string, size: number): number[] {
 }
 
 describe('qrShape', () => {
-  it('draws exactly the squares of the QR code for that link, each once', () => {
-    const { size, path } = qrShape(link);
-    const { modules } = QRCode.create(link, { errorCorrectionLevel: 'Q' });
+  it.each([link, 'https://a.in/onboard?code=AB23CD45', `${link}&a-much-longer-address=yes`])('draws exactly the squares of the QR code for %s, but for the three corners and the mark', (text) => {
+    const { size, path } = qrShape(text);
+    const { modules } = QRCode.create(text, { errorCorrectionLevel: 'H' });
     expect(size).toBe(modules.size);
-    expect(squares(path, size)).toEqual(Array.from(modules.data, Number));
+    const from = (size - MARK_MODULES) / 2;
+    const drawnByPoster = (row: number, col: number) => {
+      const [top, left] = [row < FINDER_MODULES, col < FINDER_MODULES];
+      const [bottom, right] = [row >= size - FINDER_MODULES, col >= size - FINDER_MODULES];
+      const middle = [row, col].every((at) => at >= from && at < from + MARK_MODULES);
+      return (top && left) || (top && right) || (bottom && left) || middle;
+    };
+    const want = Array.from(modules.data, (dark, i) => (drawnByPoster(Math.floor(i / size), i % size) ? 0 : Number(dark)));
+    expect(squares(path, size)).toEqual(want);
+  });
+
+  it('gives away little of the code to the mark: level H repairs up to 30%, and damage needs the rest', () => {
+    const { size } = qrShape(link);
+    expect((MARK_MODULES * MARK_MODULES) / (size * size)).toBeLessThan(0.05);
+    expect((size - MARK_MODULES) % 2).toBe(0);
   });
 });
 
@@ -75,8 +89,8 @@ describe('InvitePoster (FEAT-058, ADR-0068)', () => {
     expect(poster).toHaveTextContent('app.bulksaving.example/onboard');
     expect(poster).toHaveTextContent('AB23 CD45');
     expect(poster).not.toHaveTextContent('?code=');
-    // The real steps (OnboardingPage): the number by SMS or WhatsApp, then a name.
-    expect(poster).toHaveTextContent(/1Scan it withyour camera2Confirm yourphone number3Add your nameand you're in/);
+    // True for both ways in, SMS and WhatsApp (which never asks for a name).
+    expect(poster).toHaveTextContent(/1Scan it withyour camera2Confirm yourphone number3Book with yourneighbours/);
   });
 
   it('its QR code opens the join link, with the clear border cameras need', () => {
@@ -85,21 +99,48 @@ describe('InvitePoster (FEAT-058, ADR-0068)', () => {
     const qr = screen.getByTestId('poster-qr');
     expect(qr.querySelector('path')).toHaveAttribute('d', path);
     const [, x, y, unit] = /translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/.exec(qr.getAttribute('transform') ?? '')!.map(Number);
-    const panel = qr.previousElementSibling!;
-    const [px, py, width] = ['x', 'y', 'width'].map((name) => Number(panel.getAttribute(name)));
     expect(QUIET_MODULES).toBeGreaterThanOrEqual(4);
-    expect(x - px).toBeCloseTo(QUIET_MODULES * unit);
-    expect(y - py).toBeCloseTo(QUIET_MODULES * unit);
-    expect(px + width - (x + size * unit)).toBeCloseTo(QUIET_MODULES * unit);
+    const clear = QUIET_MODULES * unit;
+    const card = qr.previousElementSibling!;
+    const [cx, cy, width, height] = ['x', 'y', 'width', 'height'].map((name) => Number(card.getAttribute(name)));
+    expect(card).toHaveAttribute('fill', 'var(--poster-paper)');
+    expect(x - cx).toBeGreaterThan(clear);
+    expect(y - cy).toBeGreaterThan(clear);
+    expect(cx + width - (x + size * unit)).toBeGreaterThan(clear);
+    // The viewfinder and the words below it stay out of that border too.
+    const finder = qr.nextElementSibling!;
+    const [, left, , top] = /^M([\d.]+) ([\d.]+)V([\d.]+)/.exec(finder.getAttribute('d') ?? '')!.map(Number);
+    const half = Number(finder.getAttribute('stroke-width')) / 2;
+    expect(x - (left + half)).toBeGreaterThan(clear);
+    expect(y - (top - 4 + half)).toBeGreaterThan(clear);
+    const call = screen.getByText('Scan to join');
+    const capitals = Number(call.getAttribute('y')) - Number(call.getAttribute('font-size')) * 0.8;
+    expect(capitals - (y + size * unit)).toBeGreaterThan(clear);
+    expect(cy + height).toBeGreaterThan(Number(call.getAttribute('y')));
     // A square of 2 mm reads from about a metre away.
-    expect(unit).toBeGreaterThan(2);
+    expect(unit).toBeGreaterThanOrEqual(2);
   });
 
-  it('a code of the widest letters still fits its ticket', () => {
+  it('a code of the widest letters stays clear of the address', () => {
     show('Lakeview', 'WWWWWWWW');
     const code = screen.getByText('WWWW WWWW');
-    const right = Number(code.getAttribute('x')) + estimateWidth('WWWW WWWW') * Number(code.getAttribute('font-size')) + 9 * 0.9;
-    expect(right).toBeLessThan(194);
+    expect(code).toHaveAttribute('text-anchor', 'end');
+    const left = Number(code.getAttribute('x')) - estimateWidth('WWWW WWWW') * Number(code.getAttribute('font-size')) - 9 * 0.5;
+    expect(left).toBeGreaterThan(16 + 104);
+  });
+
+  it('two on one page, the preview and the print, do not share a gradient', () => {
+    const { container } = render(
+      <>
+        <InvitePoster society={{ name: 'Lakeview', inviteCode: 'AB23CD45' }} link={link} />
+        <InvitePoster society={{ name: 'Lakeview', inviteCode: 'AB23CD45' }} link={link} />
+      </>,
+    );
+    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const wanted = [...container.innerHTML.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]);
+    expect(wanted).toHaveLength(4);
+    expect(wanted.filter((id) => !ids.includes(id))).toEqual([]);
   });
 
   it('every colour it names is a token, and the pairs that carry words are readable on paper', () => {
@@ -121,9 +162,13 @@ describe('InvitePoster (FEAT-058, ADR-0068)', () => {
       const [hi, lo] = [light(a), light(b)].sort((p, q) => q - p);
       return (hi + 0.05) / (lo + 0.05);
     };
-    expect(contrast('ink', 'paper')).toBeGreaterThan(12); // the QR code itself
-    expect(contrast('ink', 'sun')).toBeGreaterThan(7);
-    expect(contrast('red', 'sun')).toBeGreaterThan(3); // 22 mm letters
-    expect(contrast('red', 'ray')).toBeGreaterThan(3);
+    expect(contrast('night', 'paper')).toBeGreaterThan(12); // the QR code itself
+    expect(contrast('accent', 'paper')).toBeGreaterThan(5); // the eyes of its corners, and the line under it
+    for (const sky of ['night', 'dusk']) {
+      expect(contrast('lit', sky)).toBeGreaterThan(7);
+      expect(contrast('mist', sky)).toBeGreaterThan(7);
+    }
+    // The line above the card stands where the sky begins to turn.
+    expect(contrast('mist', 'far')).toBeGreaterThan(4.5);
   });
 });
