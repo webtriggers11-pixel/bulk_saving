@@ -11,4 +11,4 @@ Owner, 2026-12-31: "start all services only open on my laptop no other device", 
 ## Tasks
 - [x] T1. Compose ports, `LISTEN_HOST`, Dockerfile, docs, tests, ADR-0059
 - [ ] T2. V1, V2, V3
-- [ ] T3. Dev services restarted on the new defaults; Wi-Fi address refused on every port
+- [x] T3. Dev services restarted on the new defaults; Wi-Fi address refused on every port

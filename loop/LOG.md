@@ -2348,6 +2348,14 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - Compose publishes Postgres/Redis on 127.0.0.1; the API listens on 127.0.0.1 unless LISTEN_HOST is set; the production image sets 0.0.0.0. Not keyed on NODE_ENV: the laptop runs production in real-SMS mode. ADR-0059 (High; judgment call). Phone-testing docs updated.
 - By: agent
 
+## 2026-12-31 — CHORE-030 — V1 green; V2 approved; P3s folded; T3 done
+- Gates run in a separate checkout with its own throwaway Postgres and Redis. A first V1 was stopped and discarded: Windows Update upgraded WSL at 13:50 and took Docker down.
+- V1 at fe1cd1d (13:55:34–14:07:45): EXIT 0, site 71, backend 711, web 872.
+- V2 (independent reviewer) at fe1cd1d: APPROVED, no P1/P2. Its own gate (14:07:57–14:18:58): EXIT 0, same totals.
+- P3s, all taken: LISTEN_HOST is trimmed before validation; the compose test sees any YAML form of a port mapping; STACK.md and DEPLOY.md notes; the ADR cites a check of the committed setup; a stale comment in dev-otp.controller.
+- T3: dev containers recreated from docker-compose.yml, backend restarted. 3000, 4321, 5173, 5442 and 6399 answer on 127.0.0.1 and refuse on the Wi-Fi address.
+- By: agent
+
 ## 2026-12-31 — FEAT-050, FEAT-051, FEAT-052 — opened; specs and plans written
 - Owner asked for all three. Triage: three FEATs, P1. No code before the plans are approved. FEAT-051 and FEAT-052 need additive migrations. Timing research is in the FEAT-052 plan.
 - By: agent

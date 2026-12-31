@@ -6,7 +6,7 @@
 ## Confidence
 
 **Level:** High
-**Basis:** measured on the owner's laptop: before, Docker's port bindings had no host address and Nest was called without one; after, every port refused a connection on the Wi-Fi address and answered on loopback.
+**Basis:** measured on the owner's laptop: before, Docker's port bindings had no host address and Nest was called without one; after, with the committed compose file and backend running (2026-12-31 14:21), every port refused a connection on the Wi-Fi address and answered on loopback.
 
 ## Research depth
 

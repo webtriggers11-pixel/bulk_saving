@@ -76,6 +76,10 @@ addresses (`loopback, 10.0.0.0/8`). The OTP budgets are per client (ADR-0027) an
 the global throttler; without it, every caller looks like the proxy and shares one budget.
 `true` is refused at boot — it would let any client name its own address.
 
+`LISTEN_HOST` — the API answers its own machine only unless this is set (ADR-0059). Our Docker
+image sets `0.0.0.0`. Set it yourself only when the API runs outside that image and its reverse
+proxy is on another machine or container; without it the proxy cannot connect.
+
 `VITE_API_URL` is baked into the PWA at **build** time, so changing it means rebuilding the
 web image.
 

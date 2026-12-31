@@ -60,7 +60,7 @@ describe('LISTEN_HOST validation', () => {
   };
 
   it('accepts unset, blank and IP addresses', () => {
-    for (const LISTEN_HOST of [undefined, '', '127.0.0.1', '0.0.0.0', '::']) {
+    for (const LISTEN_HOST of [undefined, '', '127.0.0.1', '0.0.0.0', ' 0.0.0.0 ', '::']) {
       expect(() => validateEnv({ ...base, LISTEN_HOST })).not.toThrow();
     }
   });
@@ -74,9 +74,11 @@ describe('LISTEN_HOST validation', () => {
 
 describe('the containers', () => {
   it('dev Postgres and Redis publish their ports on this machine only', () => {
-    const compose = readRepoFile('docker-compose.yml');
-    const published = [...compose.matchAll(/^ {4}ports:\n((?: {6}.*\n)+)/gm)].flatMap((block) => block[1].trim().split(/\n\s*/));
-    expect(published).toEqual(["- '127.0.0.1:5442:5432'", "- '127.0.0.1:6399:6379'"]);
+    const compose = readRepoFile('docker-compose.yml').replace(/#.*$/gm, '');
+    // Every host:container pair, however the YAML is written; a new `ports:` must be added here on purpose.
+    expect(compose.match(/(?:[\w.[\]:]+:)?\d+:\d+/g)).toEqual(['127.0.0.1:5442:5432', '127.0.0.1:6399:6379']);
+    expect(compose.match(/\bports\b/g)).toHaveLength(2);
+    expect(compose).not.toMatch(/\bnetwork_mode\b/);
   });
 
   it('the production image listens on every address, or its published port would be dead', () => {

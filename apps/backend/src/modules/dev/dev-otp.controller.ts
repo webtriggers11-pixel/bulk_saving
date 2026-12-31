@@ -21,8 +21,8 @@ export class DevOtpController {
 
   @Get('otp')
   async lastOtp(@Req() req: Pick<Request, 'socket'>, @Query('phone') raw?: string): Promise<{ code: string }> {
-    // Nest listens on every interface and CORS stops browsers, not curl: this developer's
-    // own machine only (V2 P3; the check lives in `loopback.ts` since FEAT-027).
+    // LISTEN_HOST can open the API to the network (ADR-0059) and CORS stops browsers, not curl:
+    // this developer's own machine only (V2 P3; the check lives in `loopback.ts` since FEAT-027).
     assertLoopback(req);
     const phone = typeof raw === 'string' ? normalisePhone(raw) : null;
     if (!phone) {

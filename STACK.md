@@ -33,7 +33,9 @@
 > listen on loopback, so no other device can open them. To test from a phone on the same Wi-Fi:
 > `LISTEN_HOST=0.0.0.0` and `CORS_ORIGINS=http://<laptop-ip>:5173` for the API,
 > `VITE_API_URL=http://<laptop-ip>:3000` for the web app, and start it with
-> `pnpm --filter web dev --host`. Undo it afterwards. Postgres and Redis stay closed.
+> `pnpm --filter web dev --host`. Meanwhile use the `<laptop-ip>` address on the laptop too:
+> `CORS_ORIGINS` replaces the localhost allowance. Undo it afterwards. Postgres and Redis stay closed.
+> `docker-compose.prod.yml` is a deploy file: run locally, it opens the API and web app to the network.
 
 > Dev/build commands become live once CHORE-001 scaffolds the apps. `verify.sh`
 > is wired to real lint+test during CHORE-001 — until then it exits non-zero by design.
