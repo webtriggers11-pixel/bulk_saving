@@ -26,7 +26,7 @@ ADR-0043 named "a request for printed branding" as its revisit trigger, and the 
 - `InvitePoster` draws everything. `--poster-*` tokens hold its colours and follow neither the accent nor the night scheme.
 - `@page { size: A4; margin: 0 }` is in the page only while a society is open, so other pages print as before. Words stay at least 12 mm from the edge, because home printers cannot reach it.
 - The owner called the first drawing (cartoon neighbours on a yellow sunburst) cheap and asked for a professional one. The second is an evening street with lit windows, few colours, and the white card as its only large light area.
-- The poster's QR code uses error correction H (about 30% may be damaged) and gives 7 x 7 squares, around 4%, to our logo. It is dark blue on white with a clear border of 4 squares; the corner brackets stand outside that border. The small code on the page stays at M and has no logo.
+- The poster's QR code uses error correction H, the strongest, and gives 7 x 7 squares, around 4%, to our logo. In the reviewer's trials one solid patch over 12% of the code never stopped it, 15% rarely did, and 25% always did. It is dark blue on white with a clear border of 4 squares; the corner brackets stand outside that border. The small code on the page stays at M and has no logo.
 - SVG text does not wrap, so `fitText` picks the size and the lines, from widths measured on a canvas in the poster's own font, again once that font has loaded. The first version estimated widths per letter; the review showed Malayalam and Tamil names running off the page. Tests have no canvas, so they only see the estimate: after a change, print names in several scripts in a real browser.
 - The page warns when the join link is `localhost` or an address on the home network: such a poster cannot work for anybody else.
 
@@ -34,6 +34,7 @@ ADR-0043 named "a request for printed branding" as its revisit trigger, and the 
 
 - It is dark to the edges and uses a lot of ink, so a print shop suits it better than a home printer. On a black and white printer it should stay readable, since the contrast is in the brightness; that was not tried.
 - The words are English only.
+- A join address of more than 58 characters makes the squares smaller than 2 mm. They still read in trials, from less far away. A short domain is better.
 
 ## Revisit when
 

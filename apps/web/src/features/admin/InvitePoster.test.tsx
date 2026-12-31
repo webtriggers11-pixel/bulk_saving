@@ -121,6 +121,34 @@ describe('InvitePoster (FEAT-058, ADR-0068)', () => {
     expect(unit).toBeGreaterThanOrEqual(2);
   });
 
+  it('draws the three corner squares a camera needs, in their places, and keeps the mark inside its space (V2)', () => {
+    show();
+    const { size } = qrShape(link);
+    const far = size - FINDER_MODULES;
+    const parts = [...screen.getByTestId('poster-qr').querySelectorAll(':scope > g')];
+    const corners = parts.slice(0, 3);
+    expect(corners.map((g) => g.getAttribute('transform'))).toEqual(['translate(0 0)', `translate(${far} 0)`, `translate(0 ${far})`]);
+    for (const corner of corners) {
+      // A ring 7 wide with a gap of 1 inside it, and a middle of 3: the 1:1:3:1:1 a scanner looks for.
+      const ring = corner.querySelector('path')!;
+      expect(ring).toHaveAttribute('fill-rule', 'evenodd');
+      const [outer, inner] = ring.getAttribute('d')!.split('Z').map((part) => [...part.matchAll(/[VH]([\d.]+)/g)].map((m) => Number(m[1])));
+      expect([outer, inner]).toEqual([[5.2, 5.2, 1.8, 1.8].sort(), [5.1, 5.1, 1.9, 1.9].sort()].map((side) => expect.arrayContaining(side)));
+      expect(ring.getAttribute('d')).toMatch(/^M1\.8 0H.* 7 1\.8V.*ZM1\.9 1A.* 6 5\.1V/);
+      const eye = corner.querySelector('rect')!;
+      expect(['x', 'y', 'width', 'height'].map((name) => Number(eye.getAttribute(name)))).toEqual([2, 2, 3, 3]);
+    }
+    expect(parts).toHaveLength(4);
+    const [, x, y, scale] = /translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/.exec(parts[3].getAttribute('transform') ?? '')!.map(Number);
+    const from = (size - MARK_MODULES) / 2;
+    const side = Number(parts[3].querySelector('rect')!.getAttribute('width')) * scale;
+    expect(MARK_MODULES).toBe(7);
+    for (const at of [x, y]) {
+      expect(at).toBeGreaterThan(from);
+      expect(at + side).toBeLessThan(from + MARK_MODULES);
+    }
+  });
+
   it('a code of the widest letters stays clear of the address', () => {
     show('Lakeview', 'WWWWWWWW');
     const code = screen.getByText('WWWW WWWW');

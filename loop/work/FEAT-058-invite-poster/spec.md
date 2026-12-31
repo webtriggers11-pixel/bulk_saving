@@ -12,7 +12,7 @@ The poster of FEAT-032 is black text on white with a QR code in it. On a notice 
 
 - [ ] AC1. "Print poster" on a society's page prints one A4 page in full colour, with the QR code large in the middle and the society's own name on it. No second page, no margins from the browser.
 - [ ] AC2. The colours print with the browser's "Background graphics" off, and are the same in dark mode and under every accent.
-- [ ] AC3. The QR code opens the join link with the code filled in, has a clear border of 4 squares, and survives about a quarter of it being damaged.
+- [ ] AC3. The QR code opens the join link with the code filled in, has a clear border of 4 squares, and still reads with about a tenth of it damaged.
 - [ ] AC4. Whoever cannot scan finds the address and the code. The three steps say what happens after the scan.
 - [ ] AC5. Any society name the form accepts (2 to 80 characters, any script) fits its line, inside the margins.
 - [ ] AC6. The admin sees the poster on the page before printing it, and is warned when the QR code would open an address other phones cannot reach.

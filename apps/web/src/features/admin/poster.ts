@@ -17,8 +17,9 @@ export const MARK_MODULES = 7;
 /**
  * A QR code for `text`: one SVG path of its squares, without the three corners and the middle,
  * which the poster draws itself. Unlike `useQrCode` it is there on the first render, so a poster
- * can never be printed without it. Level H can lose nearly a third of the code. The mark takes
- * around 4%, and the rest is for the creases, tape and rain of a notice board.
+ * can never be printed without it. Level H is the strongest there is. With our mark in the middle
+ * the code still reads with about a tenth of it gone in one patch, clear of the corners: a crease, a
+ * strip of tape, rain. A quarter gone is too much.
  */
 export function qrShape(text: string): { size: number; path: string } {
   const { modules } = QRCode.create(text, { errorCorrectionLevel: 'H' });
