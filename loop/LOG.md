@@ -2412,6 +2412,16 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - Owner: "build only - 2. Your service is due, 4. Commission tracking", in answer to the plans including their local-database changes. FEAT-053 and FEAT-055 stay planned, not approved.
 - By: agent
 
+## 2026-12-31 — CHORE-031 — opened
+- Marketing kit in `marketing/` (outside `apps/` and `loop/`, no app code touched, no dependency added): posters, two short videos, pitch deck.
+- By: agent (forked session)
+
+## 2026-12-31 — CHORE-031 — built, in review
+- 3 posters, 2 videos, captions in `marketing/`; 8-slide committee deck as a private claude.ai artifact. Contact details still empty in `marketing/details.json`.
+- Found: the GitHub repository is public (BRIEF, schema and TEST_LOGINS readable without signing in). Owner told.
+- verify.sh not run: no app code changed, and another session was mid-build here.
+- By: agent (forked session)
+
 ## 2026-12-31 — FEAT-054, FEAT-056 — built (T1–T6); first full run failed on two test mistakes, fixed
 - FEAT-054 by this agent, FEAT-056 by a second agent, in the same tree with separate files. ADR-0064 and ADR-0066 written. Both migrations applied to the local database: 15 rounds, 7 vendors and 15 residents before and after.
 - Tried in a throwaway copy at 360 px: Home card (ask, join, asked, already done), admin interval field, "Due now" and its link, vendor, assign, settle and Reports. Amounts checked by hand (₹680 × 8 paid × 10% = ₹544). A resident token gets 403, and "commission" is in none of the resident responses read.
@@ -2428,4 +2438,9 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - Not verified by anyone: delivery to a real phone, the 10:00 run on a running server (specs only), speed with 1,000 residents.
 - Still possible, by design (ADR-0064): a group buy opened later in the day can bring a 19:00 reminder on the day of a "due again" message.
 - Committed locally, not pushed, not deployed. FEAT-053 and FEAT-055 stay planned.
+- By: agent
+
+## 2026-12-31 — CHORE-030, BUG-038, BUG-039, CHORE-031 — left-over work committed
+- Owner: "commit it". Three local commits: the CHORE-030 follow-ups from its V2, the closing notes of BUG-038 and BUG-039, and the marketing kit with its records. Not pushed.
+- CHORE-030 stays open: a full run on the follow-ups, V3 and the production image check are still to do. Backend type check and lint are clean.
 - By: agent

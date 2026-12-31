@@ -147,3 +147,4 @@
 | FEAT-054 | "Your service is due" reminders: repeat interval per service, card on Home, one message, admin sees who is due | done | P1 | 2026-12-31 | 2026-12-31 | loop/work/FEAT-054-service-due-again/ | ADR-0064, ADR-0060, ADR-0062 |
 | FEAT-055 | Free redo promise: "Not happy?" for 7 days after a job, admin Problems page, redo count per vendor | planned | P1 | 2026-12-31 | — | loop/work/FEAT-055-free-redo-promise/ | ADR-0065 (to write) |
 | FEAT-056 | Commission tracking: rate per vendor and job, earned / settled / outstanding in Reports | done | P1 | 2026-12-31 | 2026-12-31 | loop/work/FEAT-056-commission-tracking/ | ADR-0066, ADR-0012 |
+| CHORE-031 | Marketing kit: posters, two short videos and a pitch deck for societies (owner: "can you create 1 2 videos so I can post it on LinkedIn or Instagram ... or create some banner posters or some pitch deck") | in-review | P2 | 2026-12-31 | — | loop/work/CHORE-031-marketing-kit/ | — |
