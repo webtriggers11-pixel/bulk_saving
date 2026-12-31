@@ -1,6 +1,6 @@
 # BUG-039 — The web suite cannot pass on a Windows checkout
 
-**Status:** in-progress · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** agent (BUG-038 V1)
+**Status:** done · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** agent (BUG-038 V1)
 
 ## Observed vs expected
 
@@ -17,8 +17,9 @@
 ## Root cause
 
 The source guards read the app's own files and assume `/` in paths and LF line endings. Windows gives `\`
-and CRLF. Most then fail; some silently match nothing and pass (the 44px control-primitive rule in
-`design-system`, the row and tile slices in `phone-layout`).
+and CRLF. Most then fail; some pass without guarding what they should: the 44px control-primitive rule in
+`design-system` never matches its path, and the row and tile slices in `phone-layout` miss their end marker
+and run on to the end of the file.
 
 ## Decision-log check
 
@@ -34,4 +35,4 @@ No ADR covers checkout line endings. No dependency or design decision is involve
 
 ## Lesson
 
-A test that greps source must normalise paths and line endings first, or it can pass by matching nothing.
+A test that greps source must normalise paths and line endings first, or it can pass while checking the wrong text.

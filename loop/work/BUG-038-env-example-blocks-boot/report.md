@@ -1,6 +1,6 @@
 # BUG-038 — The backend does not boot from `.env.example`
 
-**Status:** in-progress · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** owner
+**Status:** done · **Priority:** P2 · **Opened:** 2026-12-30 · **Reporter:** owner
 
 ## Observed vs expected
 

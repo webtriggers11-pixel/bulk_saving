@@ -2343,6 +2343,14 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - BUG-014 hit 2 of the reviewer's 4 gates today; its fix (c83b4ba) is on the unmerged `feat/pilot-gaps`.
 - By: agent
 
+## 2026-12-30 — BUG-038 / BUG-039 — V1, V2, V3; CLOSED
+- Committed locally as 2d48690 (BUG-038) and 54d77d1 (BUG-039). Supersedes "Not committed" in the BUG-038 entry above.
+- V1 after the BUG-039 fix (12:14:06–12:23:46): EXIT 0, site 71, backend 698, web 863.
+- V2 (independent reviewer, f662706..54d77d1): APPROVED, no P1/P2. Its own gate (12:23:56–12:33:01) was EXIT 1: web 1 failed / 862 passed, the OnboardingPage "QUEUED when offline" flake (BUG-027), in files this diff does not touch. P3s folded: this entry, the BUG-027 row, the BUG-039 root-cause wording. Not taken: a guard against new tests that read source files without normalising.
+- V3 at 54d77d1, no other gate or backend running: run 1 (12:33:11–12:42:34) and run 2 (12:42:35–12:51:35) both EXIT 0, identical: site 71, backend 698, web 863.
+- BUG-038 → done. BUG-039 → done. Not deployed.
+- By: agent
+
 ## 2026-12-31 — CHORE-030 — opened; T1 done
 - Owner: "start all services only open on my laptop no other device", then "Make it the default". Triage: CHORE, P2 (dev infra and config; no user-facing feature).
 - Compose publishes Postgres/Redis on 127.0.0.1; the API listens on 127.0.0.1 unless LISTEN_HOST is set; the production image sets 0.0.0.0. Not keyed on NODE_ENV: the laptop runs production in real-SMS mode. ADR-0059 (High; judgment call). Phone-testing docs updated.
@@ -2354,6 +2362,10 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - V2 (independent reviewer) at fe1cd1d: APPROVED, no P1/P2. Its own gate (14:07:57–14:18:58): EXIT 0, same totals.
 - P3s, all taken: LISTEN_HOST is trimmed before validation; the compose test sees any YAML form of a port mapping; STACK.md and DEPLOY.md notes; the ADR cites a check of the committed setup; a stale comment in dev-otp.controller.
 - T3: dev containers recreated from docker-compose.yml, backend restarted. 3000, 4321, 5173, 5442 and 6399 answer on 127.0.0.1 and refuse on the Wi-Fi address.
+- By: agent
+
+## 2026-12-31 — CHORE-030 — paused by the owner
+- Committed locally at fe1cd1d (V1 and V2 green), not pushed. The V2 follow-ups are staged, not committed. V3 and the production image check were not run, so it is not closed.
 - By: agent
 
 ## 2026-12-31 — FEAT-050, FEAT-051, FEAT-052 — opened; specs and plans written
