@@ -2374,3 +2374,10 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - V2 (independent reviewer) at 9cbc369: APPROVED, no open findings. Its own whole gate (15:39:15–16:06:30): EXIT 0, site 71, backend 881, web 923. The web app and FEAT-051 were approved by the second reviewer, by reading.
 - Not verified by anyone: delivery to a real phone, timing with 1,000 residents, the reminder hours and the night hold on a running server (specs only).
 - By: agent
+
+## 2026-12-31 — FEAT-050, FEAT-051, FEAT-052 — V3 cut short by the owner; CLOSED
+- V3 at fc6c725. Run 1 (16:10:07–16:45:11): EXIT 0, site 71, backend 881, web 923.
+- Run 2 (started 16:47:20) was stopped at about 17:03 because the owner asked for it ("no need direct comit it"). By then site 71 and backend 881 had passed, the same as run 1. Its web tests did not finish, so there is no second web result and no full identical pair.
+- The web totals were also 923 passed in V1 and in the V2 reviewer's gate, on the same application code (9cbc369).
+- Closed on the owner's word. Committed locally, not pushed, not deployed.
+- By: agent
