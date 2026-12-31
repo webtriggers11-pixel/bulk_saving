@@ -2444,3 +2444,8 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - Owner: "commit it". Three local commits: the CHORE-030 follow-ups from its V2, the closing notes of BUG-038 and BUG-039, and the marketing kit with its records. Not pushed.
 - CHORE-030 stays open: a full run on the follow-ups, V3 and the production image check are still to do. Backend type check and lint are clean.
 - By: agent
+
+## 2026-12-31 — CHORE-030 — V1 green on the committed follow-ups
+- Whole gate at 9274fc3 (22:51:02–23:08:13): EXIT 0, site 71, backend 984 (75 suites), web 993 (101 files).
+- Still open: V3 (two runs back to back) and the production image check.
+- By: agent
