@@ -216,7 +216,8 @@ describe('Your service is due (FEAT-054)', () => {
 
     it.each([RoundStatus.OPEN, RoundStatus.CLOSED_MET, RoundStatus.ASSIGNED])('not while they are in a round of it that is %s', async (status) => {
       await delivered(ac, on('01-10'), [asha, ravi]);
-      await round(ac, status, [asha]);
+      // An open round is a reminder every second day of its age, which would take Ravi's day.
+      await round(ac, status, [asha], { createdAt: on('07-09', 12) });
       clock.set(on('08-01'));
       expect(await listDue()).toEqual([]);
       // Ravi is not in it, so he is still told.
