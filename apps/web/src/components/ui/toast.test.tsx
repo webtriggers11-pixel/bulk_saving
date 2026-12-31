@@ -84,6 +84,11 @@ describe('Toast placement (FEAT-026)', () => {
   });
 });
 
+it('is never printed: it would land on the society poster (FEAT-058)', () => {
+  render(<Toast onDismiss={() => undefined}>hello</Toast>);
+  expect(screen.getByRole('status').closest('[data-placement]')).toHaveClass('print:hidden');
+});
+
 describe('Toast accent tone (BUG-040)', () => {
   it('paints the accent surface with an icon, and drops the action below on request', () => {
     render(

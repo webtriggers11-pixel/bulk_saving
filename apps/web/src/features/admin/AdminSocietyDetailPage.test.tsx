@@ -67,18 +67,27 @@ describe('AdminSocietyDetailPage (FEAT-032)', () => {
     print.mockRestore();
   });
 
-  it('the print-only poster carries the society name and the code', async () => {
+  it('the print-only poster carries the society name and the code (FEAT-058)', async () => {
     vi.mocked(fetchSociety).mockResolvedValue(occupied);
     const { container } = renderPage();
     await screen.findByTestId('society-invite-code');
     const poster = container.querySelector('[data-print-poster]');
     expect(poster).not.toBeNull();
     expect(poster?.className).toContain('hidden');
-    expect(poster?.className).toContain('print:flex');
-    // V2 P1: its own ink, so dark mode does not print white text on white paper.
-    expect(poster?.className).toContain('print:text-black');
+    expect(poster?.className).toContain('print:block');
+    // One sheet of A4 to the edges, and only while this page is open.
+    expect(poster?.querySelector('style')?.textContent).toContain('size: A4 portrait; margin: 0;');
     expect(poster).toHaveTextContent('Lakeview');
     expect(poster).toHaveTextContent('AB23 CD45');
+  });
+
+  it('shows the same poster on screen first, and warns when its QR opens an address only this computer has', async () => {
+    vi.mocked(fetchSociety).mockResolvedValue(occupied);
+    renderPage();
+    const [preview, printed] = await screen.findAllByRole('img', { name: 'Poster: Lakeview, scan to join Bulk Saving', hidden: true });
+    expect(preview.innerHTML).toBe(printed.innerHTML);
+    // The tests run on localhost, as the owner's laptop does.
+    expect(screen.getByTestId('poster-local-link')).toHaveTextContent(new URL(origin).host);
   });
 
   it('the invitation names the society, carries link and code; Copy, WhatsApp and Share work', async () => {

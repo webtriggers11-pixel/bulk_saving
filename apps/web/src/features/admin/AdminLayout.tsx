@@ -27,6 +27,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
   {
     label: 'Onboarding',
     items: [
+      { to: '/admin/waitlist', label: 'Waitlist', end: true, icon: 'requests' },
       { to: '/admin/societies', label: 'Societies', end: false, icon: 'building' },
       { to: '/admin/users', label: 'Users', end: false, icon: 'profile' },
     ],

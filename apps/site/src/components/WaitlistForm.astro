@@ -1,0 +1,87 @@
+---
+/**
+ * FEAT-057 (ADR-0067): the waitlist form. `apiUrl` is the API's address, baked in at build time
+ * from PUBLIC_API_URL. Without one there is nowhere to send a name, so the page says so instead
+ * of showing a form that cannot work.
+ */
+import { catalog, waitlistServices } from '../content/features';
+
+interface Props {
+  apiUrl: string | undefined;
+}
+const { apiUrl } = Astro.props;
+const action = apiUrl ? `${apiUrl.replace(/\/+$/, '')}/waitlist` : undefined;
+const services = waitlistServices.map((slug) => ({ slug, name: catalog.find((c) => c.slug === slug)!.name }));
+const cities = ['Ahmedabad', 'Bengaluru', 'Chennai', 'Delhi', 'Ghaziabad', 'Gurugram', 'Hyderabad', 'Kolkata', 'Mumbai', 'Navi Mumbai', 'Noida', 'Pune', 'Thane'];
+---
+
+{action ? (
+  <div class="surface waitlist" data-waitlist>
+    <form class="waitlist__form" action={action} method="post" novalidate data-waitlist-form aria-labelledby="waitlist-title">
+      <div class="field">
+        <label for="waitlist-society">Society name</label>
+        <input class="input" id="waitlist-society" name="society" type="text" required maxlength="80" autocomplete="off" autocapitalize="words" placeholder="Green Park Society" aria-describedby="waitlist-society-error" />
+        <p class="field__error" id="waitlist-society-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="waitlist-city">City</label>
+        <input class="input" id="waitlist-city" name="city" type="text" required maxlength="60" autocomplete="address-level2" autocapitalize="words" placeholder="Pune" list="waitlist-cities" aria-describedby="waitlist-city-error" />
+        <datalist id="waitlist-cities">{cities.map((c) => <option value={c}></option>)}</datalist>
+        <p class="field__error" id="waitlist-city-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="waitlist-name">Your name</label>
+        <input class="input" id="waitlist-name" name="name" type="text" required maxlength="80" autocomplete="name" autocapitalize="words" aria-describedby="waitlist-name-error" />
+        <p class="field__error" id="waitlist-name-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="waitlist-phone">WhatsApp number</label>
+        <div class="input input--phone">
+          <span id="waitlist-phone-code">+91</span>
+          <input id="waitlist-phone" name="phone" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel-national" placeholder="98765 43210" aria-describedby="waitlist-phone-code waitlist-phone-error" />
+        </div>
+        <p class="field__error" id="waitlist-phone-error" hidden></p>
+      </div>
+
+      <fieldset class="field waitlist__wide">
+        <legend>What do you need first? <span class="soft">Optional, pick any</span></legend>
+        <div class="picks">
+          {services.map((s) => (
+            <label class="pick"><input type="checkbox" name="services" value={s.slug} /><span>{s.name}</span></label>
+          ))}
+          <label class="pick"><input type="checkbox" name="services" value="other" /><span>Something else</span></label>
+        </div>
+      </fieldset>
+
+      <label class="tick waitlist__wide"><input type="checkbox" name="committee" /><span>I'm on the managing committee</span></label>
+
+      <div class="field waitlist__wide">
+        <label class="tick"><input type="checkbox" id="waitlist-consent" name="consent" required aria-describedby="waitlist-consent-error" /><span>Bulk Saving can message or call me about group buys in my society. It won't give my number to vendors, and I can ask to be taken off the list at any time.</span></label>
+        <p class="field__error" id="waitlist-consent-error" hidden></p>
+      </div>
+
+      <div class="waitlist__wide waitlist__send">
+        <button class="btn btn--primary" type="submit" data-waitlist-submit>Join the waitlist</button>
+        <p class="waitlist__failed" role="alert" data-waitlist-failed hidden></p>
+      </div>
+      <noscript><p class="waitlist__wide muted">This form needs JavaScript. Please turn it on, or open the page in another browser.</p></noscript>
+    </form>
+
+    <div class="waitlist__done" data-waitlist-done hidden>
+      <h2 tabindex="-1">You're on the list.</h2>
+      <p>We'll message you on WhatsApp when we're ready to start in <strong data-waitlist-society>your society</strong>. The more neighbours are waiting, the sooner that can be.</p>
+      <a class="btn btn--primary" data-waitlist-share href="https://wa.me/" target="_blank" rel="noopener">Tell your neighbours on WhatsApp</a>
+    </div>
+  </div>
+) : (
+  <div class="surface waitlist waitlist__done" data-waitlist-closed>
+    <h2>Sign-ups open soon.</h2>
+    <p>We're still setting this up. Please come back in a few days.</p>
+    <a class="btn btn--ghost" href="/">See how a group buy works</a>
+  </div>
+)}
+
+<script>
+  import { mountWaitlist } from '../waitlist/form';
+  document.querySelectorAll<HTMLElement>('[data-waitlist]').forEach(mountWaitlist);
+</script>

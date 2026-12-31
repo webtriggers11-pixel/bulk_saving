@@ -48,7 +48,8 @@ openssl rand -base64 48   # JWT_REFRESH_SECRET
 openssl rand -base64 48   # OTP_HASH_SECRET
 ```
 
-`CORS_ORIGINS` must list the exact browser origin(s) of the PWA. **The API refuses to boot
+`CORS_ORIGINS` must list the exact browser origin(s) of the PWA, and of the product website
+(§8) if its waitlist is open: the sign-up form calls the API from there. **The API refuses to boot
 in production without it**, and also refuses to boot if `OTP_DEV_LOG=true` or if any secret
 is still an example value from this repository (`assertProductionSafe`). Verified: the
 container exits with the offending variable named.
@@ -201,3 +202,13 @@ server-side. Set the real domain in `apps/site/astro.config.mjs` (`site`) before
 deploy: it feeds the canonical and Open Graph URLs. The site reads the same localStorage
 keys as the app (`bulk:scheme`, `bulk:palette`), so hosting it on the app's origin gives a
 signed-in resident their own colour; on another origin it simply defaults to Mono.
+
+**The waitlist (`/waitlist`, FEAT-057)** needs three things, or it cannot take a name:
+
+1. Build the site with the API's address: `PUBLIC_API_URL=https://api.example.com pnpm --filter
+   site build`. Built without it, the page says sign-ups are not open yet.
+2. Put the site's origin in the API's `CORS_ORIGINS` (§2).
+3. Set `TRUST_PROXY` (§2) when the API is behind a proxy. Otherwise all visitors share one budget
+   of 30 sign-ups an hour.
+
+Then sign up once yourself, look for it at `/admin/waitlist` in the app, and remove it.

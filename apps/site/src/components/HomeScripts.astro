@@ -1,0 +1,13 @@
+---
+/** The home page's motion, effects and catalog wall. Not in Base: the waitlist page does without them (FEAT-057). */
+import 'lenis/dist/lenis.css';
+---
+
+<script>
+  import { mountFx } from '../scene/fx';
+  import { mountMotion } from '../scene/motion';
+  import { mountCatalog } from '../scene/catalog';
+  mountFx();
+  mountMotion();
+  document.querySelectorAll<HTMLElement>('[data-catalog]').forEach(mountCatalog);
+</script>

@@ -10,7 +10,8 @@ import { Skeleton, SkeletonScreen } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
 import { AdminLayout } from './AdminLayout';
 import { errorMessage } from './adminFormat';
-import { invitationMessage, joinLink, spacedCode, whatsappShareHref } from './invitation';
+import { invitationMessage, isLocalLink, joinLink, spacedCode, whatsappShareHref } from './invitation';
+import { InvitePoster } from './InvitePoster';
 import { societyBody, SocietyFields, societyFormValues, validateSocietyForm, type SocietyFormErrors, type SocietyFormValues } from './AdminSocietiesPage';
 import { useAdminSociety, useDeleteSociety, useRotateInviteCode, useUpdateSociety } from './useAdmin';
 import { useQrCode } from './useQrCode';
@@ -47,7 +48,7 @@ function CopyButton({ text, label, testId }: { text: string; label: string; test
   );
 }
 
-/** The code, the link and the QR, with Copy and Print (ADR-0043 §4–§6). */
+/** The code, the link and the QR, with Copy (ADR-0043 §4–§5). */
 function InviteCard({ society, link, qr }: { society: AdminSocietyDetailDto; link: string; qr: string | null }) {
   return (
     <Card>
@@ -82,10 +83,34 @@ function InviteCard({ society, link, qr }: { society: AdminSocietyDetailDto; lin
               <CopyButton text={link} label="Copy link" testId="copy-link" />
             </div>
           </div>
-          {/* V2 P3: a poster printed before the QR renders would have no QR on it. */}
-          <Button className="self-start" disabled={!qr} onClick={() => window.print()} data-testid="print-poster">
-            {qr ? 'Print poster' : 'Preparing poster…'}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** The one-page invite: what it looks like, and Print (FEAT-058, ADR-0068). */
+function PosterCard({ society, link }: { society: AdminSocietyDetailDto; link: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Invite poster</CardTitle>
+        <CardDescription>One A4 page for the notice board, the lift and the gate.</CardDescription>
+      </CardHeader>
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+        <InvitePoster society={society} link={link} className="w-full max-w-60 shrink-0 self-center rounded-tile border border-line/15 shadow-lift sm:self-start" />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-4">
+          {isLocalLink(link) && (
+            <Notice tone="warn" data-testid="poster-local-link">
+              This QR code opens {new URL(link).host}, which other people&apos;s phones can&apos;t reach. Print it from the app&apos;s real web address.
+            </Notice>
+          )}
+          <Button onClick={() => window.print()} data-testid="print-poster">
+            Print poster
           </Button>
+          <p className="text-meta text-ink-muted">
+            To send it in the WhatsApp group, choose &quot;Save as PDF&quot; in the print window. Print a new one if you change the invite code.
+          </p>
         </div>
       </div>
     </Card>
@@ -303,25 +328,16 @@ function ManageCard({ society }: { society: AdminSocietyDetailDto }) {
 }
 
 /**
- * The A4 poster (ADR-0043 §6): hidden on screen, the only thing printed. `window.print()`
- * also covers "Save as PDF" without a PDF library.
+ * What the printer gets (ADR-0043 §6, ADR-0068): hidden on screen, the only thing printed.
+ * `window.print()` also covers "Save as PDF" without a PDF library. The sheet has no margins
+ * while this page is open; the poster keeps its words 12 mm from the edge, inside what a home
+ * printer can reach.
  */
-function Poster({ society, qr }: { society: AdminSocietyDetailDto; qr: string | null }) {
+function PrintedPoster({ society, link }: { society: AdminSocietyDetailDto; link: string }) {
   return (
-    // V2 P1: the poster sets its own ink. It inherits `--ink`, which is near-white in dark mode, and
-    // Chrome drops backgrounds when printing, so the name and code would print white on white paper.
-    <div data-print-poster className="hidden print:flex print:flex-col print:items-center print:gap-6 print:p-10 print:text-center print:text-black">
-      <p className="text-[22px] font-bold uppercase tracking-[0.2em]">Bulk Saving</p>
-      <h2 className="text-[44px] font-extrabold leading-tight">{society.name}</h2>
-      <p className="text-[20px]">Book home services together with your neighbours, and everyone pays less.</p>
-      {qr && <img src={qr} alt="" className="size-[90mm]" />}
-      <p className="text-[18px]">Scan with your phone camera, or open the app and enter the code</p>
-      <p className="num text-[56px] font-extrabold tracking-[0.2em]">{spacedCode(society.inviteCode)}</p>
-      <ol className="flex flex-col gap-1 text-[18px]">
-        <li>1. Scan the QR code</li>
-        <li>2. Enter your phone number</li>
-        <li>3. Type the code we text you</li>
-      </ol>
+    <div data-print-poster className="hidden print:block print:h-screen print:overflow-hidden">
+      <style>{'@page { size: A4 portrait; margin: 0; }'}</style>
+      <InvitePoster society={society} link={link} className="mx-auto h-full max-w-full" />
     </div>
   );
 }
@@ -374,6 +390,7 @@ export function AdminSocietyDetailPage() {
               See its {data.residentCount} {data.residentCount === 1 ? 'user' : 'users'}
             </Link>
             <InviteCard society={data} link={link} qr={qr} />
+            <PosterCard society={data} link={link} />
             <InvitationCard society={data} message={message} />
             <AddressCard society={data} />
             <EditDetailsCard key={JSON.stringify(societyFormValues(data))} society={data} />
@@ -381,7 +398,7 @@ export function AdminSocietyDetailPage() {
           </div>
         </AdminLayout>
       </div>
-      <Poster society={data} qr={qr} />
+      <PrintedPoster society={data} link={link} />
     </>
   );
 }

@@ -52,6 +52,8 @@ export const ErrorCode = {
   ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
   /** FEAT-036 (ADR-0046): a platform admin (no society) called a society-only endpoint. */
   NO_SOCIETY: 'NO_SOCIETY',
+  /** FEAT-057 (ADR-0067): too many waitlist sign-ups from this client address. */
+  WAITLIST_RATE_LIMITED: 'WAITLIST_RATE_LIMITED',
 } as const;
 
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];

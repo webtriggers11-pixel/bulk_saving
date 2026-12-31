@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { reserveBudget } from '../../redis/budget';
 import { RedisService } from '../../redis/redis.service';
 import { SocietiesService } from '../societies/societies.service';
 import { ipBucket } from './otp.service';
@@ -8,23 +9,6 @@ export const INVITE_CHECK_FAIL_MAX = 20;
 export const INVITE_CHECK_WINDOW_SECONDS = 60 * 60;
 
 export type InviteCheckResult = 'VALID' | 'INVALID' | 'RATE_LIMITED';
-
-/**
- * Reserve one guess from the client's budget, atomically: refuse at the cap, else INCR (TTL
- * on the first hit). Reserving BEFORE the lookup means parallel guesses cannot all slip past
- * the cap between a read and an increment (the ADR-0027 V2 lesson). Returns -1 when spent.
- *   KEYS[1] fail key · ARGV[1] max · ARGV[2] window s
- */
-const RESERVE_LUA = `
-if tonumber(redis.call('GET', KEYS[1]) or '0') >= tonumber(ARGV[1]) then
-  return -1
-end
-local n = redis.call('INCR', KEYS[1])
--- First hit, or a key that somehow lost its TTL (V2 P3-2): never a budget that cannot expire.
-if n == 1 or redis.call('TTL', KEYS[1]) == -1 then
-  redis.call('EXPIRE', KEYS[1], ARGV[2])
-end
-return n`;
 
 /** Give a reservation back (the code was right). Never resurrects an expired key without a TTL. */
 const REFUND_LUA = `
@@ -52,14 +36,7 @@ export class InviteCheckService {
 
   async check(inviteCode: string, clientIp: string | undefined): Promise<InviteCheckResult> {
     const key = InviteCheckService.failKey(clientIp);
-    const reserved = (await this.redis.eval(
-      RESERVE_LUA,
-      1,
-      key,
-      String(INVITE_CHECK_FAIL_MAX),
-      String(INVITE_CHECK_WINDOW_SECONDS),
-    )) as number;
-    if (reserved < 0) {
+    if (!(await reserveBudget(this.redis, key, INVITE_CHECK_FAIL_MAX, INVITE_CHECK_WINDOW_SECONDS))) {
       return 'RATE_LIMITED';
     }
     // An inactive society's code admits nobody, so it is "invalid" here too (ADR-0045 §4).

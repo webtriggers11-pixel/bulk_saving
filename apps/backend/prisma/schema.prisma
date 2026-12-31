@@ -371,3 +371,27 @@ model Rating {
   @@unique([roundId, residentId])
   @@index([roundId])
 }
+
+// FEAT-057 (ADR-0067): someone waiting for us to start in their society. They have no account
+// and no society here, so there is no societyId; only the super-admin reads this table.
+model WaitlistEntry {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  /// As the person wrote it.
+  societyName String
+  city        String
+  /// Society and city with spelling differences folded away (waitlist.rules.ts), to count by.
+  societyKey  String
+  /// Service slugs. No relation: a service renamed or removed must not lose a sign-up.
+  services    String[]
+  committee   Boolean  @default(false)
+  source      String?
+  consentAt   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([phone, societyKey])
+  @@index([societyKey])
+  @@index([createdAt, id])
+}

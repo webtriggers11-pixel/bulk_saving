@@ -1323,3 +1323,29 @@ html[data-look='vercel'] .focus\:shadow-ring:focus {
     display: none !important;
   }
 }
+
+/*
+ * The society's invite poster (FEAT-058, ADR-0068). Fixed on purpose: it is ink on paper, so it
+ * follows neither the palette nor the night scheme. Contrast on the pairs that carry words:
+ * ink on sun, paper on ink, red on sun and ink on paper are checked in InvitePoster.test.tsx.
+ */
+[data-invite-poster] {
+  --poster-sun: #ffc72c;
+  --poster-ray: #ffd65c;
+  --poster-ink: #1c1446;
+  --poster-paper: #ffffff;
+  --poster-red: #c8102e;
+  --poster-teal: #00897b;
+  --poster-violet: #6a3fd1;
+  --poster-green: #3a8f3f;
+  --poster-glass: #bfe8ff;
+  --poster-hair: #2a1a14;
+  --poster-grey: #d9d9de;
+  --poster-skin-1: #e8b48a;
+  --poster-skin-2: #c68642;
+  --poster-skin-3: #a5693a;
+  display: block;
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}

@@ -10,6 +10,18 @@ export function joinLink(origin: string, inviteCode: string): string {
   return `${origin.replace(/\/+$/, '')}/onboard?code=${encodeURIComponent(inviteCode)}`;
 }
 
+/** True for an address only this computer or this Wi-Fi can open: a QR code of it is no use on a wall. */
+export function isLocalLink(link: string): boolean {
+  const { hostname } = new URL(link);
+  return (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname === '[::1]' ||
+    /^(127|10)\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+  );
+}
+
 /** The invitation an admin pastes into the society's WhatsApp group or sends one by one. */
 export function invitationMessage(societyName: string, inviteCode: string, link: string): string {
   return [

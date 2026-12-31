@@ -503,7 +503,7 @@ export const features: Feature[] = [
  */
 export const internalFeatures: ReadonlySet<string> = new Set(['FEAT-026']);
 /** The website's own work items: the site is not a product feature to list on itself. */
-export const siteFeatures: ReadonlySet<string> = new Set(['FEAT-028', 'FEAT-030']);
+export const siteFeatures: ReadonlySet<string> = new Set(['FEAT-028', 'FEAT-030', 'FEAT-057']);
 
 export const featuresIn = (section: SectionId): Feature[] =>
   features.filter((f) => f.section === section);
@@ -587,4 +587,10 @@ export const catalog: CatalogItem[] = [
   { name: 'Basmati rice, 25 kg', slug: 'basmati-rice-25kg', category: 'Bulk Staples', price: 2750, unit: 'bag', units: 'bags', round: { pledged: 14, target: 20, tiers: [{ units: 1, price: 2750 }, { units: 10, price: 2600 }, { units: 20, price: 2450 }], hoursLeft: 140 } },
   { name: 'Sunflower oil, 15 L', slug: 'sunflower-oil-15l', category: 'Bulk Staples', price: 2100, unit: 'tin', units: 'tins' },
   { name: 'Whole wheat atta, 10 kg', slug: 'whole-wheat-atta-10kg', category: 'Bulk Staples', price: 480, unit: 'bag', units: 'bags', asked: 4 },
+];
+
+/** What the waitlist form offers to tick (FEAT-057): the catalog's most common jobs, by slug. Nine fit without scrolling. */
+export const waitlistServices: readonly string[] = [
+  'ac-servicing', 'pest-control', 'deep-cleaning', 'water-tank-cleaning', 'ro-service',
+  'chimney-cleaning', 'painting', 'car-wash', 'basmati-rice-25kg',
 ];

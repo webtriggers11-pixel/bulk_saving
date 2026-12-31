@@ -16,6 +16,7 @@ import { RoundsModule } from './modules/rounds/rounds.module';
 import { PushApiModule } from './modules/push/push-api.module';
 import { SocietiesModule } from './modules/societies/societies.module';
 import { VendorsModule } from './modules/vendors/vendors.module';
+import { WaitlistModule } from './modules/waitlist/waitlist.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { QueueModule } from './queue/queue.module';
 import { RedisModule } from './redis/redis.module';
@@ -59,6 +60,7 @@ import { RedisModule } from './redis/redis.module';
     RoundsModule,
     PushApiModule,
     NotificationsApiModule,
+    WaitlistModule,
   ],
 })
 export class AppModule {}

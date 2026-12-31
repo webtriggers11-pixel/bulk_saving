@@ -13,6 +13,7 @@ import { AdminSocietiesPage } from './features/admin/AdminSocietiesPage';
 import { AdminSocietyDetailPage } from './features/admin/AdminSocietyDetailPage';
 import { AdminUsersPage } from './features/admin/AdminUsersPage';
 import { AdminUserDetailPage } from './features/admin/AdminUserDetailPage';
+import { AdminWaitlistPage } from './features/admin/AdminWaitlistPage';
 import { OnboardingPage } from './features/auth/OnboardingPage';
 import { AnonymousRoute, ProtectedRoute } from './features/auth/ProtectedRoute';
 import { ServicesPage } from './features/catalog/ServicesPage';
@@ -172,6 +173,14 @@ export default function App() {
         element={
           <AdminRoute>
             <AdminVendorsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/waitlist"
+        element={
+          <AdminRoute>
+            <AdminWaitlistPage />
           </AdminRoute>
         }
       />

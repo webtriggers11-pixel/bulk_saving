@@ -84,6 +84,8 @@ bulk_saving/
   per-resident or per-round, so nothing cross-tenant is reachable today. Denormalising
   the column later means a migration plus a backfill, so it is **an open decision for
   the owner**, recorded in ADR-0013's amendment rather than silently settled.
+- **`WaitlistEntry` (FEAT-057, ADR-0067)** has no `societyId` either: it is about societies we
+  are not in yet. One public endpoint writes it (`POST /waitlist`); only admin endpoints read it.
 - **Isolation is enforced at the service/repository layer** — a resident's requests
   are always scoped to their society via the authenticated context, never trusted from
   client input. Super-admin can query across societies explicitly.

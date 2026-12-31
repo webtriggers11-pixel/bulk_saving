@@ -28,6 +28,10 @@ import type {
   AdminResidentDto,
   AdminResidentDetailDto,
   AdminResidentsQuery,
+  AdminWaitlistEntryDto,
+  AdminWaitlistQuery,
+  AdminWaitlistSociety,
+  AdminWaitlistSummaryDto,
   UpdateResidentBody,
   CreateSocietyBody,
   UpdateSocietyBody,
@@ -70,6 +74,10 @@ import {
   fetchOverview,
   fetchUsers,
   fetchUser,
+  fetchWaitlist,
+  fetchWaitlistSocieties,
+  fetchWaitlistSummary,
+  removeFromWaitlist,
   removeUser,
   updateUser,
   rotateInviteCode,
@@ -119,6 +127,11 @@ export const adminKeys = {
   users: ['admin', 'users'] as const,
   user: (id: string) => ['admin', 'user', id] as const,
   usersFiltered: (filters: AdminResidentsQuery) => ['admin', 'users', filters] as const,
+  /** FEAT-057: prefix of everything on the waitlist page, so removing one person refreshes it all. */
+  waitlist: ['admin', 'waitlist'] as const,
+  waitlistPeople: (filters: AdminWaitlistQuery) => ['admin', 'waitlist', 'people', filters] as const,
+  waitlistSocieties: ['admin', 'waitlist', 'societies'] as const,
+  waitlistSummary: ['admin', 'waitlist', 'summary'] as const,
   /** Prefix of every filtered service list. */
   services: ['admin', 'services'] as const,
   servicesFiltered: (filters: AdminServicesQuery) => ['admin', 'services', filters] as const,
@@ -553,6 +566,30 @@ export function useCreateAdmin(): UseMutationResult<AdminResidentDto, Error, Cre
 export function useRemoveUser(): UseMutationResult<{ deleted: true }, Error, string> {
   const queryClient = useQueryClient();
   return useMutation({ mutationFn: removeUser, onSuccess: () => settleUsers(queryClient) });
+}
+
+/** GET /admin/waitlist (FEAT-057): people waiting, newest first, filtered on the server. */
+export function useWaitlist(filters: AdminWaitlistQuery): Paged<AdminWaitlistEntryDto> {
+  return usePagedQuery({
+    queryKey: adminKeys.waitlistPeople(filters),
+    fetchPage: (page) => fetchWaitlist({ ...filters, ...page }),
+    placeholderData: 'keepPrevious',
+  });
+}
+
+/** GET /admin/waitlist/societies, a page at a time, most people first. */
+export function useWaitlistSocieties(): Paged<AdminWaitlistSociety> {
+  return usePagedQuery({ queryKey: adminKeys.waitlistSocieties, fetchPage: (page) => fetchWaitlistSocieties(page) });
+}
+
+export function useWaitlistSummary(): UseQueryResult<AdminWaitlistSummaryDto> {
+  return useQuery({ queryKey: adminKeys.waitlistSummary, queryFn: () => fetchWaitlistSummary() });
+}
+
+export function useRemoveFromWaitlist(): UseMutationResult<{ deleted: true }, Error, string> {
+  const queryClient = useQueryClient();
+  // Settled, not only on success: a 404 means they are already gone, so the list here is old.
+  return useMutation({ mutationFn: removeFromWaitlist, onSettled: () => void queryClient.invalidateQueries({ queryKey: adminKeys.waitlist }) });
 }
 
 /** FEAT-034: the dashboard's platform numbers. Any society or user write makes it stale. */

@@ -1090,3 +1090,69 @@ export const whatsAppLoginMessage = (code: string): string => `My Bulk Saving lo
  * (FEAT-047, ADR-0055). The API generates and validates it; the web sizes its input from it.
  */
 export const OTP_CODE_LENGTH = 6;
+
+// ─── Waitlist (FEAT-057, ADR-0067) ───────────────────────────────────────────────────
+/** The most services one person can tick. The page offers fewer. */
+export const WAITLIST_MAX_SERVICES = 12;
+
+/** `POST /waitlist` body. Public: the sender has no account and no society here yet. */
+export interface JoinWaitlistBody {
+  name: string;
+  /** Any form `normalisePhone` accepts; must be an Indian mobile. */
+  phone: string;
+  /** The society as the person writes it. */
+  society: string;
+  city: string;
+  /** Service slugs, or "other". */
+  services?: string[];
+  /** On the society's managing committee. */
+  committee?: boolean;
+  /** Must be true: they agreed to be contacted. */
+  consent: boolean;
+  /** Where they came from: "instagram", "poster". */
+  from?: string;
+}
+
+/** The same answer for a new sign-up and a repeated one. */
+export interface WaitlistJoined {
+  joined: true;
+}
+
+/** `GET /admin/waitlist` query. `society` is a {@link AdminWaitlistSociety} key. */
+export interface AdminWaitlistQuery extends PageQuery {
+  q?: string;
+  society?: string;
+}
+
+export interface AdminWaitlistEntryDto {
+  id: string;
+  name: string;
+  phone: string;
+  society: string;
+  city: string;
+  /** Service names, as the catalog has them now. */
+  services: string[];
+  committee: boolean;
+  from: string | null;
+  joinedAt: string;
+}
+
+/** One society on the waitlist, under the name most recently written for it. */
+export interface AdminWaitlistSociety {
+  key: string;
+  name: string;
+  city: string;
+  people: number;
+  /** How many of them are on the managing committee. */
+  committee: number;
+}
+
+/** `GET /admin/waitlist/summary`. Both lists are most first. */
+export interface AdminWaitlistSummaryDto {
+  people: number;
+  societies: number;
+  committee: number;
+  services: { slug: string; name: string; people: number }[];
+  /** `from` is null where the link did not say. */
+  sources: { from: string | null; people: number }[];
+}

@@ -20,6 +20,10 @@ import type {
   AdminResidentDto,
   AdminResidentDetailDto,
   AdminResidentsQuery,
+  AdminWaitlistEntryDto,
+  AdminWaitlistQuery,
+  AdminWaitlistSociety,
+  AdminWaitlistSummaryDto,
   UpdateResidentBody,
   CreateSocietyBody,
   UpdateSocietyBody,
@@ -291,6 +295,28 @@ export function removeUser(id: string): Promise<{ deleted: true }> {
 /** GET /admin/overview (FEAT-034) — the dashboard's opening numbers and newest rows. */
 export function fetchOverview(): Promise<AdminOverviewDto> {
   return apiRequest<AdminOverviewDto>('/admin/overview');
+}
+
+// ─── Waitlist (FEAT-057, ADR-0067) ───────────────────────────────────────────────────
+
+/** GET /admin/waitlist — people waiting for a society we are not in yet, newest first. */
+export function fetchWaitlist(query: AdminWaitlistQuery = {}): Promise<Page<AdminWaitlistEntryDto>> {
+  return apiRequest<Page<AdminWaitlistEntryDto>>(`/admin/waitlist${toQueryString(query)}`);
+}
+
+/** GET /admin/waitlist/societies — societies by people waiting, most first. */
+export function fetchWaitlistSocieties(query: PageQuery = {}): Promise<Page<AdminWaitlistSociety>> {
+  return apiRequest<Page<AdminWaitlistSociety>>(`/admin/waitlist/societies${toQueryString(query)}`);
+}
+
+/** GET /admin/waitlist/summary — totals, services wanted, where people came from. */
+export function fetchWaitlistSummary(): Promise<AdminWaitlistSummaryDto> {
+  return apiRequest<AdminWaitlistSummaryDto>('/admin/waitlist/summary');
+}
+
+/** DELETE /admin/waitlist/:id — take one person off for good. */
+export function removeFromWaitlist(id: string): Promise<{ deleted: true }> {
+  return apiRequest<{ deleted: true }>(`/admin/waitlist/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** GET /admin/residents/:id (FEAT-035) — one user and every pledge they made. */

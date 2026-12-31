@@ -108,7 +108,8 @@ export function Toast({ children, tone = 'slate', onDismiss, duration = 8_000, l
       className={cn(
         // Axis paddings, not `p-4` + a `pt-*` override: the same element must not carry a
         // shorthand and one of its sides (BUG-007's rule), whichever placement wins.
-        'pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 pb-4',
+        // Never on paper: "Install Bulk Saving" would print across a society's poster (FEAT-058).
+        'pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 pb-4 print:hidden',
         placement === 'top' ? 'top-0 pt-[max(env(safe-area-inset-top),16px)]' : 'bottom-0 pt-4',
       )}
       data-placement={placement}

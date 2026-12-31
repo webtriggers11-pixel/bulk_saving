@@ -1,0 +1,34 @@
+---
+/**
+ * FEAT-057 (ADR-0067): where a post or a poster sends people. No invite code is needed here; the
+ * app needs one. It carries only the theme switch and the form: most visitors are on a phone, on
+ * mobile data, coming from Instagram, so the home page's 3D and motion scripts stay on the home page.
+ */
+import Base from '../layouts/Base.astro';
+import WaitlistForm from '../components/WaitlistForm.astro';
+
+// In development the API is on its usual port; a real build has to be told (DEPLOY.md §8).
+const apiUrl: string | undefined = import.meta.env.PUBLIC_API_URL || (import.meta.env.DEV ? 'http://localhost:3000' : undefined);
+---
+
+<Base
+  title="Join the waitlist · Bulk Saving"
+  description="Put your housing society's name down. Neighbours book a home service together and the price drops as more flats join."
+  sections={false}
+>
+  <section class="wrap waitlist-page" aria-labelledby="waitlist-title">
+    <div class="waitlist-page__copy">
+      <h1 class="display" id="waitlist-title">Put your society's name down.</h1>
+      <p class="lede">Neighbours book one home service together, like AC servicing or pest control. The more flats join, the less each one pays.</p>
+    </div>
+    <WaitlistForm apiUrl={apiUrl} />
+    <div class="waitlist-page__more">
+      <ol class="waitlist-page__steps">
+        <li>You and your neighbours join the waitlist.</li>
+        <li>We start with the societies where the most people are waiting.</li>
+        <li>You get a WhatsApp message with your society's code, and join the first group buy with a tap.</li>
+      </ol>
+      <p class="muted">It's free to join. When you book a job, you pay the vendor after it's done.</p>
+    </div>
+  </section>
+</Base>

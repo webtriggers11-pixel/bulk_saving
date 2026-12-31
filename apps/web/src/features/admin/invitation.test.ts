@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { invitationMessage, joinLink, spacedCode, whatsappShareHref } from './invitation';
+import { invitationMessage, isLocalLink, joinLink, spacedCode, whatsappShareHref } from './invitation';
 
 describe('invitation (FEAT-032)', () => {
   it('joinLink: origin + /onboard?code=, no doubled slash', () => {
@@ -24,4 +24,15 @@ describe('invitation (FEAT-032)', () => {
     expect(spacedCode('AB23CD45')).toBe('AB23 CD45');
     expect(spacedCode('SHORT')).toBe('SHORT');
   });
+});
+
+describe('isLocalLink (FEAT-058)', () => {
+  it.each(['http://localhost:5173', 'http://app.localhost', 'http://127.0.0.1:5173', 'http://[::1]:5173', 'http://192.168.1.7:5173', 'http://10.0.0.4', 'http://172.20.1.1', 'http://laptop.local'])(
+    '%s is no use on a wall',
+    (origin) => expect(isLocalLink(joinLink(origin, 'AB23CD45'))).toBe(true),
+  );
+  it.each(['https://app.bulksaving.example', 'https://localhost.example.com', 'https://10downing.example', 'http://172.32.0.1', 'https://8.8.8.8'])(
+    '%s can be printed',
+    (origin) => expect(isLocalLink(joinLink(origin, 'AB23CD45'))).toBe(false),
+  );
 });
