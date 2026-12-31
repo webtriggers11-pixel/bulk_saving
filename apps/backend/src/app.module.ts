@@ -9,6 +9,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { devToolsImports } from './modules/dev/dev-tools.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
+import { NotificationsApiModule } from './modules/notifications/notifications-api.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ResidentsModule } from './modules/residents/residents.module';
 import { RoundsModule } from './modules/rounds/rounds.module';
@@ -57,6 +58,7 @@ import { RedisModule } from './redis/redis.module';
     VendorsModule,
     RoundsModule,
     PushApiModule,
+    NotificationsApiModule,
   ],
 })
 export class AppModule {}

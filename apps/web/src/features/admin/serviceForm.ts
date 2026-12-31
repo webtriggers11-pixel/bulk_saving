@@ -156,6 +156,48 @@ export function toUpdateServiceBody(
   return body;
 }
 
+/** What the Basic switch asks before it saves (FEAT-051): the confirm sheet's words. */
+export interface BasicQuestion {
+  /** What the switch is being moved to. */
+  basic: boolean;
+  title: string;
+  consequence: string;
+  confirmLabel: string;
+  pendingLabel: string;
+  keepLabel: string;
+}
+
+/**
+ * The question for switching `service` to `basic`. On: how many societies get it now, and the
+ * two rules that follow. Off: that nobody loses it, which is what an admin would fear.
+ */
+export function basicQuestion(
+  service: Pick<AdminServiceDto, 'name' | 'societiesWithout'>,
+  basic: boolean,
+): BasicQuestion {
+  if (!basic) {
+    return {
+      basic,
+      title: `Stop giving ${service.name} to new societies?`,
+      consequence: 'No society loses it. Only new societies stop getting it.',
+      confirmLabel: 'Yes, stop',
+      pendingLabel: 'Stopping…',
+      keepLabel: 'Keep it basic',
+    };
+  }
+  const count = service.societiesWithout;
+  const now =
+    count === 0 ? 'No society changes now.' : count === 1 ? '1 society gets it now.' : `${count} societies get it now.`;
+  return {
+    basic,
+    title: `Make ${service.name} basic?`,
+    consequence: `${now} Where it was turned off, it stays off. New societies start with it.`,
+    confirmLabel: 'Yes, make it basic',
+    pendingLabel: 'Making it basic…',
+    keepLabel: 'Not now',
+  };
+}
+
 /** Services grouped by category: listed categories in catalog order, then any legacy ones. */
 export function groupByCategory(services: readonly AdminServiceDto[]): Array<[string, AdminServiceDto[]]> {
   const groups = new Map<string, AdminServiceDto[]>();

@@ -50,4 +50,10 @@ describe('App routing', () => {
     // The protected home never renders; we land on the onboarding invite step.
     expect(screen.getByLabelText('Invite code')).toBeInTheDocument();
   });
+
+  it('the notifications list is behind sign-in too (FEAT-052)', () => {
+    renderAppAt('/notifications');
+    expect(screen.queryByRole('heading', { name: 'Notifications' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Invite code')).toBeInTheDocument();
+  });
 });

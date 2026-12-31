@@ -15,7 +15,8 @@ import { StatCard } from '../../components/ui/stat';
 import { AdminLayout } from './AdminLayout';
 import { SocietySelect } from './SocietySelect';
 import { AdminOverview } from './AdminOverview';
-import { STATUS_LABELS, STATUS_ORDER, errorMessage, formatDateTime, formatRupees, isRecent, openRoundHref, timeAgo } from './adminFormat';
+import { STATUS_LABELS, STATUS_ORDER, errorMessage, formatDateTime, formatRupees, isRecent, openRoundHref } from './adminFormat';
+import { timeAgo } from '../../lib/time';
 import { Badge } from '../../components/ui/badge';
 import { StatusBadge } from './StatusBadge';
 import { useAdminDashboard, useAdminDemand, useAdminRounds } from './useAdmin';
@@ -82,7 +83,7 @@ function AsksCard({ asks, mostAsked }: { asks: AdminServiceAsk[]; mostAsked: Adm
       <CardHeader>
         <CardTitle>Residents are asking for</CardTitle>
         <CardDescription>
-          Services with no open round that residents want. Open one and everyone who asked is told
+          Services with no open round that residents want. Open one and everyone who asked is told and added with 1 unit
         </CardDescription>
       </CardHeader>
       {asks.length === 0 ? (

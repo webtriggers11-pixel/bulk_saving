@@ -58,6 +58,12 @@ describe('Ask for this service (FEAT-022)', () => {
     expect(ask).toHaveAttribute('aria-pressed', String(demand.askedByMe));
   });
 
+  it.each([false, true])('says what asking means, in the service’s own unit, before and after (FEAT-050; asked: %s)', async (askedByMe) => {
+    vi.mocked(fetchCatalog).mockResolvedValue(page([tank({ askCount: askedByMe ? 1 : 0, askedByMe })]));
+    renderPage();
+    expect(await screen.findByTestId('ask-terms')).toHaveTextContent('When it opens, you’re in with 1 tank. You can change it or leave.');
+  });
+
   it('asking sends the ask and refreshes the catalog so the count moves', async () => {
     vi.mocked(fetchCatalog)
       .mockResolvedValueOnce(page([tank({ askCount: 2, askedByMe: false })]))

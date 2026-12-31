@@ -162,6 +162,32 @@ describe('the arrival scroll (V2 P1, P2)', () => {
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 
+  it('a round newer than the cached list is waited for, not called closed (FEAT-052 V2)', async () => {
+    const fresh = { ...acRound, id: 'round_new', service: { ...acRound.service, slug: 'new', name: 'Deep Clean' } };
+    renderApp('/services');
+    await screen.findByTestId('book-ac-servicing'); // the list is cached now, without the new round
+    let land: (value: Awaited<ReturnType<typeof fetchRounds>>) => void = () => undefined;
+    vi.mocked(fetchRounds).mockImplementation(() => new Promise((resolve) => (land = resolve)));
+    act(() => go('/rounds?join=round_new'));
+    await screen.findByTestId('round-card');
+    expect(screen.queryByTestId('join-gone')).not.toBeInTheDocument();
+    expect(scroll).not.toHaveBeenCalled();
+
+    await act(async () => land(page([acRound, fresh])));
+    expect(await screen.findByRole('dialog', { name: 'Join Deep Clean' })).toBeInTheDocument();
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('join-gone')).not.toBeInTheDocument();
+  });
+
+  it('a failed refresh does not call a round closed either', async () => {
+    renderApp('/services');
+    await screen.findByTestId('book-ac-servicing');
+    vi.mocked(fetchRounds).mockRejectedValue(new Error('down'));
+    act(() => go('/rounds?join=round_new'));
+    expect(await screen.findByTestId('query-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('join-gone')).not.toBeInTheDocument();
+  });
+
   it('jumps instead of gliding under reduced motion', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
     renderApp('/rounds?join=round_ac');

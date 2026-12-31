@@ -3,7 +3,7 @@ import { Inject, Logger } from '@nestjs/common';
 import { ACCENTS, type Accent } from '@bulk/shared';
 import type { Job } from 'bullmq';
 import { isKnownPushEndpoint, PUSH_SENDER, PushGoneError, type PushSender, redactEndpoint } from './push-sender';
-import { pushFor, PUSH_TTL_SECONDS } from './push-templates';
+import { pushFor, pushTtlSeconds } from './push-templates';
 import { PUSH_QUEUE, type PushJobData, PushService } from './push.service';
 
 /** Parallel sends per worker process; scale out by running more processes (ADR-0032). */
@@ -54,7 +54,7 @@ export class PushSendProcessor extends WorkerHost {
     const accent: Accent = (ACCENTS as readonly string[]).includes(device.accent) ? (device.accent as Accent) : 'mono';
     const { payload, urgency } = pushFor(notification, accent);
     try {
-      await this.sender.send(device, JSON.stringify(payload), { ttlSeconds: PUSH_TTL_SECONDS, urgency });
+      await this.sender.send(device, JSON.stringify(payload), { ttlSeconds: pushTtlSeconds(notification.type, new Date()), urgency });
     } catch (err) {
       if (err instanceof PushGoneError) {
         await this.push.forget(device.id);

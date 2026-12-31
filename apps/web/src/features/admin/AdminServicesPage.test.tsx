@@ -49,6 +49,8 @@ const tank: AdminServiceDto = {
   unitLabelPlural: 'tanks',
   unitDescription: 'One overhead tank up to 1000 L.',
   active: true,
+  basic: false,
+  societiesWithout: 1,
   createdAt: '2026-10-17T10:00:00.000Z',
   updatedAt: '2026-10-17T10:00:00.000Z',
   offerings: [{ id: 'off_1', societyId: society.id, serviceId: 'svc_tank', enabled: true, indicativePrice: 799 }],
@@ -63,10 +65,11 @@ const rice: AdminServiceDto = {
   unitLabel: 'bag',
   unitLabelPlural: 'bags',
   unitDescription: null,
+  societiesWithout: 2,
   offerings: [],
 };
 
-const legacy: AdminServiceDto = { ...tank, id: 'svc_old', name: 'Old Thing', slug: 'old-thing', category: 'Home', offerings: [] };
+const legacy: AdminServiceDto = { ...tank, id: 'svc_old', name: 'Old Thing', slug: 'old-thing', category: 'Home', societiesWithout: 2, offerings: [] };
 
 function UrlProbe() {
   return <output data-testid="url">{useLocation().search}</output>;
@@ -359,6 +362,103 @@ describe('AdminServicesPage', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Add service' }));
 
     expect(await within(form).findByText('A service with slug "x" already exists.')).toBeInTheDocument();
+  });
+
+  describe('basic services (FEAT-051)', () => {
+    const basicSwitch = (name: string) => screen.findByRole('switch', { name: `${name} basic: every society gets it` });
+
+    it('switching on asks first, naming how many societies get it; "Not now" sends nothing', async () => {
+      fetchServicesMock.mockResolvedValue(page([rice]));
+      renderPage();
+
+      const toggle = await basicSwitch(rice.name);
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+      fireEvent.click(toggle);
+
+      const sheet = await screen.findByRole('dialog', { name: `Make ${rice.name} basic?` });
+      expect(within(sheet).getByTestId('confirm-consequence')).toHaveTextContent(
+        '2 societies get it now. Where it was turned off, it stays off. New societies start with it.',
+      );
+      // Only asked so far: the switch has not moved.
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Not now' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(updateServiceMock).not.toHaveBeenCalled();
+    });
+
+    it('confirming sends only { basic: true }, moves the switch, closes the sheet and says "Saved"', async () => {
+      fetchServicesMock.mockResolvedValue(page([tank]));
+      let resolve: (value: AdminServiceDto) => void = () => {};
+      updateServiceMock.mockReturnValue(new Promise((r) => (resolve = r)));
+      renderPage();
+
+      const toggle = await basicSwitch(tank.name);
+      fireEvent.click(toggle);
+      const sheet = await screen.findByRole('dialog', { name: `Make ${tank.name} basic?` });
+      expect(within(sheet).getByTestId('confirm-consequence')).toHaveTextContent('1 society gets it now.');
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Yes, make it basic' }));
+
+      await waitFor(() => expect(updateServiceMock).toHaveBeenCalledWith(tank.id, { basic: true }));
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+      expect(within(sheet).getByRole('button', { name: 'Making it basic…' })).toBeDisabled();
+
+      const saved: AdminServiceDto = { ...tank, basic: true, societiesWithout: 0 };
+      fetchServicesMock.mockResolvedValue(page([saved]));
+      await act(async () => resolve(saved));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(await basicSwitch(tank.name)).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+      expect(updateServiceMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('switching off says no society loses it, and sends only { basic: false }', async () => {
+      const basic: AdminServiceDto = { ...tank, basic: true, societiesWithout: 0 };
+      fetchServicesMock.mockResolvedValue(page([basic]));
+      updateServiceMock.mockResolvedValue({ ...basic, basic: false });
+      renderPage();
+
+      fireEvent.click(await basicSwitch(tank.name));
+      const sheet = await screen.findByRole('dialog', { name: `Stop giving ${tank.name} to new societies?` });
+      expect(within(sheet).getByTestId('confirm-consequence')).toHaveTextContent(
+        'No society loses it. Only new societies stop getting it.',
+      );
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Yes, stop' }));
+      await waitFor(() => expect(updateServiceMock).toHaveBeenCalledWith(tank.id, { basic: false }));
+    });
+
+    it('a refusal shows in the sheet, which stays open, and the switch goes back', async () => {
+      fetchServicesMock.mockResolvedValue(page([tank]));
+      updateServiceMock.mockRejectedValue(new ApiError('NOT_FOUND', 'Service not found.', 404));
+      renderPage();
+
+      const toggle = await basicSwitch(tank.name);
+      fireEvent.click(toggle);
+      const sheet = await screen.findByRole('dialog', { name: `Make ${tank.name} basic?` });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Yes, make it basic' }));
+
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent('Service not found.');
+      // Once, not also on the row behind the sheet.
+      expect(screen.getAllByText('Service not found.')).toHaveLength(1);
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+    });
+
+    it('tags basic services only, and says in their society list that turning one off sticks', async () => {
+      fetchServicesMock.mockResolvedValue(page([{ ...tank, basic: true, societiesWithout: 0 }, rice]));
+      renderPage();
+
+      await screen.findByText(tank.name);
+      const row = (name: string) => screen.getByText(name).closest<HTMLElement>('[data-testid="service-row"]')!;
+      expect(within(row(tank.name)).getByText('Basic')).toBeInTheDocument();
+      expect(within(row(rice.name)).queryByText('Basic')).not.toBeInTheDocument();
+
+      const hint = /Turn it off for one society here and it stays off/;
+      fireEvent.click(within(row(rice.name)).getByRole('button', { name: 'Manage societies' }));
+      await within(row(rice.name)).findAllByTestId('offering-control');
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      fireEvent.click(within(row(tank.name)).getByRole('button', { name: 'Manage societies' }));
+      expect(await within(row(tank.name)).findByText(hint)).toBeInTheDocument();
+    });
   });
 
   describe('server-side filters (FEAT-015)', () => {

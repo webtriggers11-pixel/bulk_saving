@@ -14,6 +14,7 @@ import { ErrorCode } from '../../common/error-codes';
 import { activeFrom, containsInsensitive, searchTerm } from '../../common/list-filters';
 import { pageArgs, pageOf } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
+import { BASIC_TX_OPTIONS, makeBasic } from './basic-services';
 
 /**
  * Super-admin catalog management (FEAT-002): master `Service` CRUD + per-society
@@ -24,25 +25,30 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class CatalogAdminService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Create a master service. A duplicate `slug` is rejected with SERVICE_SLUG_TAKEN. */
+  /**
+   * Create a master service. A duplicate `slug` is rejected with SERVICE_SLUG_TAKEN.
+   * With `basic: true` every society is offered it in the same transaction (FEAT-051).
+   */
   async createService(body: CreateServiceBody): Promise<AdminServiceDto> {
     this.assertUnitLabelsPaired(body);
     await this.assertSlugFree(body.slug);
-    const service = await this.prisma.service.create({
-      data: {
-        name: body.name,
-        slug: body.slug,
-        description: body.description,
-        category: body.category,
-        imageUrl: body.imageUrl ?? null,
-        // FEAT-010: omitted labels fall back to the column defaults (unit/units),
-        // i.e. exactly the pre-FEAT-010 wording — never an empty string.
-        ...(body.unitLabel !== undefined ? { unitLabel: body.unitLabel } : {}),
-        ...(body.unitLabelPlural !== undefined ? { unitLabelPlural: body.unitLabelPlural } : {}),
-        unitDescription: body.unitDescription ?? null,
-      },
-    });
-    return toAdminServiceDto(service);
+    const data: Prisma.ServiceCreateInput = {
+      name: body.name,
+      slug: body.slug,
+      description: body.description,
+      category: body.category,
+      imageUrl: body.imageUrl ?? null,
+      // FEAT-010: omitted labels fall back to the column defaults (unit/units),
+      // i.e. exactly the pre-FEAT-010 wording — never an empty string.
+      ...(body.unitLabel !== undefined ? { unitLabel: body.unitLabel } : {}),
+      ...(body.unitLabelPlural !== undefined ? { unitLabelPlural: body.unitLabelPlural } : {}),
+      unitDescription: body.unitDescription ?? null,
+      basic: body.basic ?? false,
+    };
+    const service = body.basic
+      ? await this.prisma.$transaction((tx) => makeBasic(tx, () => tx.service.create({ data })), BASIC_TX_OPTIONS)
+      : await this.prisma.service.create({ data });
+    return toAdminServiceDto(service, await this.countSocietiesWithout(service.id));
   }
 
   /**
@@ -85,7 +91,9 @@ export class CatalogAdminService {
       ...(query.offeredIn ? { offerings: { some: { societyId: query.offeredIn, enabled: true } } } : {}),
     };
     // FEAT-025: one page; `id` breaks createdAt ties so the order is total.
-    const [services, total] = await Promise.all([
+    // FEAT-051: one society count serves the whole page; (societyId, serviceId) is unique, so a
+    // service's rows are its societies and the rest have none.
+    const [services, total, societies] = await Promise.all([
       this.prisma.service.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -93,13 +101,18 @@ export class CatalogAdminService {
         ...pageArgs(query),
       }),
       this.prisma.service.count({ where }),
+      this.prisma.society.count(),
     ]);
-    return pageOf(services, query, total, (service) => toAdminServiceDto(service, service.offerings));
+    return pageOf(services, query, total, (service) =>
+      // Clamped: the reads are separate, and a society deleted between them would give -1.
+      toAdminServiceDto(service, Math.max(0, societies - service.offerings.length), service.offerings),
+    );
   }
 
   /**
    * Update a master service / toggle `active`. A missing id is NOT_FOUND; a slug
-   * that collides with a different service is SERVICE_SLUG_TAKEN.
+   * that collides with a different service is SERVICE_SLUG_TAKEN. `basic: true` also offers
+   * it in every society with no row for it; `basic: false` changes no society (FEAT-051).
    */
   async updateService(id: string, body: UpdateServiceBody): Promise<AdminServiceDto> {
     this.assertUnitLabelsPaired(body);
@@ -110,21 +123,25 @@ export class CatalogAdminService {
     if (body.slug !== undefined && body.slug !== existing.slug) {
       await this.assertSlugFree(body.slug);
     }
-    const service = await this.prisma.service.update({
-      where: { id },
-      data: {
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.slug !== undefined ? { slug: body.slug } : {}),
-        ...(body.description !== undefined ? { description: body.description } : {}),
-        ...(body.category !== undefined ? { category: body.category } : {}),
-        ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
-        ...(body.unitLabel !== undefined ? { unitLabel: body.unitLabel } : {}),
-        ...(body.unitLabelPlural !== undefined ? { unitLabelPlural: body.unitLabelPlural } : {}),
-        ...(body.unitDescription !== undefined ? { unitDescription: body.unitDescription } : {}),
-        ...(body.active !== undefined ? { active: body.active } : {}),
-      },
-    });
-    return toAdminServiceDto(service);
+    const data: Prisma.ServiceUpdateInput = {
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.slug !== undefined ? { slug: body.slug } : {}),
+      ...(body.description !== undefined ? { description: body.description } : {}),
+      ...(body.category !== undefined ? { category: body.category } : {}),
+      ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
+      ...(body.unitLabel !== undefined ? { unitLabel: body.unitLabel } : {}),
+      ...(body.unitLabelPlural !== undefined ? { unitLabelPlural: body.unitLabelPlural } : {}),
+      ...(body.unitDescription !== undefined ? { unitDescription: body.unitDescription } : {}),
+      ...(body.active !== undefined ? { active: body.active } : {}),
+      ...(body.basic !== undefined ? { basic: body.basic } : {}),
+    };
+    const service = body.basic
+      ? await this.prisma.$transaction(
+          (tx) => makeBasic(tx, () => tx.service.update({ where: { id }, data })),
+          BASIC_TX_OPTIONS,
+        )
+      : await this.prisma.service.update({ where: { id }, data });
+    return toAdminServiceDto(service, await this.countSocietiesWithout(id));
   }
 
   /**
@@ -157,6 +174,11 @@ export class CatalogAdminService {
     return toOfferingDto(offering);
   }
 
+  /** Societies with no offering row for this service: how many get it if it is made basic. */
+  private countSocietiesWithout(serviceId: string): Promise<number> {
+    return this.prisma.society.count({ where: { offerings: { none: { serviceId } } } });
+  }
+
   private async assertSlugFree(slug: string): Promise<void> {
     const clash = await this.prisma.service.findUnique({ where: { slug } });
     if (clash) {
@@ -172,7 +194,11 @@ export class CatalogAdminService {
  * Map a Prisma Service to the full super-admin DTO. Create and update return the
  * service alone — their callers refetch the list — so `offerings` defaults to empty.
  */
-function toAdminServiceDto(service: Service, offerings: ServiceOffering[] = []): AdminServiceDto {
+function toAdminServiceDto(
+  service: Service,
+  societiesWithout: number,
+  offerings: ServiceOffering[] = [],
+): AdminServiceDto {
   return {
     id: service.id,
     name: service.name,
@@ -184,6 +210,8 @@ function toAdminServiceDto(service: Service, offerings: ServiceOffering[] = []):
     unitLabelPlural: service.unitLabelPlural,
     unitDescription: service.unitDescription,
     active: service.active,
+    basic: service.basic,
+    societiesWithout,
     createdAt: service.createdAt.toISOString(),
     updatedAt: service.updatedAt.toISOString(),
     offerings: offerings.map(toOfferingDto),

@@ -1,10 +1,16 @@
 import { randomBytes, randomInt } from 'node:crypto';
+import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { Queue } from 'bullmq';
 import { AppModule } from '../../src/app.module';
 import { APP_OPTIONS, configureApp } from '../../src/bootstrap';
+import { Clock } from '../../src/common/clock';
+import { istDay, istInstant } from '../../src/common/ist';
 import { NOTIFICATION_CHANNEL, type NotificationChannel } from '../../src/modules/notifications/notification-channel';
+import { QUIET_FROM_HOUR, quietUntil } from '../../src/modules/notifications/notification-delivery';
 import { PUSH_SENDER, type PushSender, type PushTarget } from '../../src/modules/push/push-sender';
+import { PUSH_QUEUE, type PushJobData } from '../../src/modules/push/push.service';
 import { WHATSAPP_SENDER, type WaButton, type WhatsAppSender } from '../../src/modules/whatsapp/whatsapp-sender';
 import type { WhatsAppLoginMode } from '../../src/modules/whatsapp/whatsapp.config';
 
@@ -44,6 +50,32 @@ export class CapturingChannel implements NotificationChannel {
 }
 
 /**
+ * FEAT-052: the hour of day, for the suite. The real time by day; in quiet hours the last minute
+ * before they began, so a suite run at night behaves like one run at noon. (Behind the real time,
+ * never ahead of it: a deadline a spec sets an hour from now stays in the future.) A spec about
+ * the time of day calls {@link set}; use a date in the FUTURE, since BullMQ and the database
+ * keep the real time and a held job due in the past would run at once.
+ */
+export class TestClock extends Clock {
+  private at: Date | null = null;
+
+  set(at: Date): void {
+    this.at = at;
+  }
+
+  reset(): void {
+    this.at = null;
+  }
+
+  override now(): Date {
+    if (this.at) return this.at;
+    const real = new Date();
+    const morning = quietUntil(real);
+    return morning ? new Date(istInstant(istDay(morning) - 1, QUIET_FROM_HOUR).getTime() - 60_000) : real;
+  }
+}
+
+/**
  * Boots the full Nest app (real DB + Redis) with the standard envelope wiring,
  * overriding the SMS channel with a capturing fake so tests can recover the OTP
  * WITHOUT it ever appearing in an API response.
@@ -52,6 +84,7 @@ export async function createTestApp(
   channel: CapturingChannel,
   pushSender: PushSender = new CapturingPushSender(),
   waSender: WhatsAppSender = new CapturingWhatsAppSender('off'),
+  clock: Clock = new TestClock(),
 ): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(NOTIFICATION_CHANNEL)
@@ -60,6 +93,8 @@ export async function createTestApp(
     .useValue(pushSender)
     .overrideProvider(WHATSAPP_SENDER)
     .useValue(waSender)
+    .overrideProvider(Clock)
+    .useValue(clock)
     .compile();
 
   const app = moduleRef.createNestApplication(APP_OPTIONS);
@@ -96,6 +131,24 @@ export class CapturingPushSender implements PushSender {
 
   to(endpoint: string): Array<Record<string, unknown>> {
     return this.sent.filter((s) => s.endpoint === endpoint).map((s) => s.payload);
+  }
+}
+
+/**
+ * Wait until every push queued for these messages has been handled. A message is marked SENT once
+ * its pushes are QUEUED, so "no row is pending" alone says nothing about what a device has had.
+ * Nor does a fixed pause, which is too short on a busy machine.
+ */
+export async function pushesHandled(app: INestApplication, notificationIds: string[], ms = 8_000): Promise<void> {
+  const queue = app.get<Queue<PushJobData>>(getQueueToken(PUSH_QUEUE), { strict: false });
+  const ours = new Set(notificationIds);
+  const until = Date.now() + ms;
+  for (;;) {
+    const jobs = await queue.getJobs(['waiting', 'prioritized', 'active', 'delayed']);
+    const left = jobs.filter((job) => job && ours.has(job.data.notificationId)).length;
+    if (left === 0) return;
+    if (Date.now() > until) throw new Error(`${left} push(es) still not handled after ${ms} ms`);
+    await new Promise((r) => setTimeout(r, 50));
   }
 }
 

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NotificationType, type Prisma } from '@prisma/client';
+import { NotificationType, type Prisma, Role } from '@prisma/client';
 import {
   type RoundForMessage,
   type TemplateInput,
@@ -9,6 +9,7 @@ import {
   type StagedNotification,
   NotificationsService,
 } from '../notifications/notifications.service';
+import { type ReminderSlot, reminderKey } from './reminder-slot.rules';
 import { computePricing } from './rounds.pricing';
 
 type Tx = Prisma.TransactionClient;
@@ -22,6 +23,20 @@ export type RoundFanoutType =
   | typeof NotificationType.ROUND_DELIVERED
   | typeof NotificationType.ROUND_CANCELLED
   | typeof NotificationType.ROUND_REOPENED;
+
+/** What a round must carry to be named in a message. */
+export interface NamedRound {
+  id: string;
+  deadline: Date;
+  service: { name: string; unitLabel: string; unitLabelPlural: string };
+}
+
+/** What an opened (or reopened) round must carry to seat the residents who asked and tell the society. */
+export interface AskedRound extends NamedRound {
+  societyId: string;
+  serviceId: string;
+  reopenCount: number;
+}
 
 /**
  * FEAT-039 (ADR-0048 §4): lifecycle dedupe keys carry the reopen cycle once a round has been
@@ -82,44 +97,85 @@ export class RoundNotificationsService {
   }
 
   /**
-   * FEAT-022 (ADR-0033): a round has opened — tell everyone in that society who ASKED for
-   * this service, and clear their asks (they are answered). Runs inside the transaction
-   * that creates the round, so a rolled-back open neither notifies nor clears; the dedupe
-   * key (round × resident) makes a re-run harmless.
+   * FEAT-022, FEAT-050 (ADR-0033, ADR-0060): the round these residents ASKED for has opened and
+   * `RoundsService.seatAskers` has just put them in it. One message says both; there is no
+   * separate join confirmation. The dedupe key (round × resident × reopen cycle) makes a re-run
+   * harmless.
    */
-  async stageAskOpened(
-    tx: Tx,
-    round: { id: string; societyId: string; serviceId: string; deadline: Date; reopenCount?: number; service: { name: string; unitLabel: string; unitLabelPlural: string } },
-    /** FEAT-039 (V2 r3 P3-2): residents already told another way; their asks are cleared, not messaged. */
-    alreadyTold: string[] = [],
-  ): Promise<string[]> {
-    const all = await tx.serviceAsk.findMany({
-      where: { societyId: round.societyId, serviceId: round.serviceId },
-      select: { id: true, residentId: true },
-    });
-    if (all.length === 0) return [];
-    const skip = new Set(alreadyTold);
-    const silent = all.filter((a) => skip.has(a.residentId));
-    if (silent.length > 0) await tx.serviceAsk.deleteMany({ where: { id: { in: silent.map((a) => a.id) } } });
-    const asks = all.filter((a) => !skip.has(a.residentId));
-    if (asks.length === 0) return [];
-    const body = renderNotification({ type: NotificationType.SERVICE_ASK_OPENED, round: this.forMessage(round) });
-    const ids = await this.notifications.stage(
+  async stageAskOpened(tx: Tx, round: AskedRound, residentIds: string[], units: number): Promise<string[]> {
+    if (residentIds.length === 0) return [];
+    const body = renderNotification({ type: NotificationType.SERVICE_ASK_OPENED, round: this.forMessage(round), units });
+    return this.notifications.stage(
       tx,
-      asks.map(({ residentId }) => ({
+      residentIds.map((residentId) => ({
         residentId,
         roundId: round.id,
         type: NotificationType.SERVICE_ASK_OPENED,
-        dedupeKey: cycleKey(`${NotificationType.SERVICE_ASK_OPENED}:${round.id}:${residentId}`, round.reopenCount ?? 0),
+        dedupeKey: cycleKey(`${NotificationType.SERVICE_ASK_OPENED}:${round.id}:${residentId}`, round.reopenCount),
         body,
       })),
     );
-    // Delete exactly the asks that were notified — not "every ask for this service": under
-    // READ COMMITTED an ask committed after the read would otherwise vanish unanswered
-    // (V2 P2-2). One that slips in that way stays, and the dashboard hides it while the
-    // round is open; it is answered by the next round.
-    await tx.serviceAsk.deleteMany({ where: { id: { in: asks.map((ask) => ask.id) } } });
-    return ids;
+  }
+
+  /**
+   * FEAT-052 (ADR-0062): tell the rest of the society that a group buy is open. Call AFTER
+   * `RoundsService.seatAskers`, in the same transaction: whoever is in the round by then (askers,
+   * and on a reopen the standing pledges) has a message of their own and is left out here.
+   */
+  async stageOpened(tx: Tx, round: AskedRound): Promise<string[]> {
+    const residents = await tx.resident.findMany({
+      where: {
+        societyId: round.societyId,
+        active: true,
+        role: Role.RESIDENT,
+        roundParticipations: { none: { roundId: round.id } },
+      },
+      select: { id: true },
+    });
+    if (residents.length === 0) return [];
+    const cheapest = await tx.roundTier.aggregate({ where: { roundId: round.id }, _min: { price: true } });
+    const body = renderNotification({
+      type: NotificationType.ROUND_OPENED,
+      round: this.forMessage(round),
+      bestPrice: cheapest._min.price,
+    });
+    return this.notifications.stage(
+      tx,
+      residents.map(({ id }) => ({
+        residentId: id,
+        roundId: round.id,
+        type: NotificationType.ROUND_OPENED,
+        dedupeKey: cycleKey(`${NotificationType.ROUND_OPENED}:${round.id}:${id}`, round.reopenCount),
+        body,
+      })),
+    );
+  }
+
+  /**
+   * FEAT-052 (ADR-0062): one reminder per resident for this slot, naming every round in their
+   * plan. Linked to the round when there is exactly one, so a tap can open it. `createdAt` is the
+   * run's own time, which is what "reminded today or yesterday" is read back from.
+   */
+  async stageReminders(
+    tx: Tx,
+    slot: ReminderSlot,
+    now: Date,
+    plan: Array<{ residentId: string; rounds: [NamedRound, ...NamedRound[]] }>,
+  ): Promise<string[]> {
+    return this.notifications.stage(
+      tx,
+      plan.map(({ residentId, rounds: [first, ...rest] }) => ({
+        residentId,
+        roundId: rest.length === 0 ? first.id : null,
+        type: NotificationType.ROUND_REMINDER,
+        dedupeKey: reminderKey(slot, residentId),
+        body: renderNotification({
+          type: NotificationType.ROUND_REMINDER,
+          rounds: [this.forMessage(first), ...rest.map((round) => this.forMessage(round))],
+        }),
+        createdAt: now,
+      })),
+    );
   }
 
   /**
@@ -162,6 +218,15 @@ export class RoundNotificationsService {
       };
     });
     return this.notifications.stage(tx, rows);
+  }
+
+  /**
+   * FEAT-052: a round is being reopened, so whatever still waits to go out about it is out of date:
+   * "is open" and "you're in" with the old deadline, or "cancelled". Call BEFORE staging the new
+   * messages. Reopening the same night then tells each person once, not twice (V2 P2).
+   */
+  async withdrawOutdated(tx: Tx, roundId: string): Promise<void> {
+    await this.notifications.withdrawPending(tx, roundId, 'the round was reopened');
   }
 
   /** Hand staged ids to the queue. Separate from staging: only ever called AFTER commit. */

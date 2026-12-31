@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ActiveFilter, AdminServiceDto, AdminServicesQuery, AdminSocietyDto, ServiceOfferingDto } from '@bulk/shared';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { ShowMore } from '../../components/ui/show-more';
 import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { ConfirmSheet } from '../../components/ui/confirm-sheet';
 import { DataRows, RowSurface } from '../../components/ui/data-rows';
 import { EmptyState } from '../../components/ui/empty-state';
 import { Field } from '../../components/ui/field';
@@ -27,6 +29,7 @@ import {
   SERVICE_CATEGORY_OPTIONS,
   UNIT_DESCRIPTION_MAX,
   UNIT_LABEL_MAX,
+  basicQuestion,
   groupByCategory,
   parseIndicativePrice,
   slugify,
@@ -365,6 +368,11 @@ function OfferingsPanel({ service }: { service: AdminServiceDto }) {
   }, [societies.hasMore]);
   return (
     <div id={`offerings-${service.id}`} className="animate-rise flex flex-col gap-4">
+      {service.basic && (
+        <p className="text-meta text-ink-muted">
+          New societies start with this service. Turn it off for one society here and it stays off.
+        </p>
+      )}
       {searchable && (
         <SearchField label={`Search societies for ${service.name}`} placeholder="Search by name, city or PIN code" value={text} onChange={setText} maxLength={80} />
       )}
@@ -374,6 +382,60 @@ function OfferingsPanel({ service }: { service: AdminServiceDto }) {
       ))}
       {q !== '' && societies.total === 0 && <p className="text-meta text-ink-muted">No society matches “{q}”.</p>}
       <ShowMore hasMore={societies.hasMore} loaded={list.length} total={societies.total} busy={societies.loadingMore} onMore={societies.loadMore} noun={['society', 'societies']} />
+    </div>
+  );
+}
+
+/**
+ * FEAT-051 (ADR-0061): the Basic switch. Both directions ask first through the shared
+ * ConfirmSheet, because on changes many societies at once and off is easy to misread as
+ * taking the service away from them.
+ */
+function BasicControl({ service }: { service: AdminServiceDto }) {
+  // Its own mutation, so a refusal shows in the sheet and not also on the row behind it.
+  const update = useUpdateService();
+  const [asking, setAsking] = useState(false);
+  // Fixed when the sheet opens: the save refreshes the list before the sheet closes, and the
+  // count would drop to "No society changes now" in front of the admin.
+  const [question, setQuestion] = useState(() => basicQuestion(service, !service.basic));
+  // Optimistic, as with the active switch: moves on confirm, reverts if refused.
+  const basic = (update.isPending ? update.variables?.body.basic : undefined) ?? service.basic;
+
+  function ask(next: boolean) {
+    update.reset();
+    setQuestion(basicQuestion(service, next));
+    setAsking(true);
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-3">
+        <Switch
+          checked={basic}
+          onChange={ask}
+          label={`${service.name} basic: every society gets it`}
+          text="Basic: every society gets it"
+          busy={update.isPending}
+        />
+        <SavedTick trigger={update.isSuccess ? update.submittedAt : null} />
+      </div>
+      {update.isPaused && <OfflineLine testId="service-basic-offline" />}
+      {update.isError && !asking && <ErrorLine error={update.error} />}
+      <ConfirmSheet
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={question.title}
+        consequence={question.consequence}
+        confirmLabel={question.confirmLabel}
+        pendingLabel={update.isPaused ? OFFLINE_WAITING_LABEL : question.pendingLabel}
+        keepLabel={question.keepLabel}
+        busy={update.isPending}
+        error={update.isError ? errorMessage(update.error) : null}
+        onConfirm={() =>
+          update.mutate({ id: service.id, body: { basic: question.basic } }, { onSuccess: () => setAsking(false) })
+        }
+        data-testid="basic-confirm"
+      />
     </div>
   );
 }
@@ -443,6 +505,7 @@ function ServiceRow({ service, societyTotal }: { service: AdminServiceDto; socie
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-body font-extrabold tracking-[-0.02em] text-ink">{service.name}</span>
+                  {service.basic && <Badge tone="teal">Basic</Badge>}
                   <SavedTick trigger={update.isSuccess ? update.submittedAt : null} />
                 </div>
                 <p className="mt-1 text-meta text-ink-muted">
@@ -478,6 +541,7 @@ function ServiceRow({ service, societyTotal }: { service: AdminServiceDto; socie
                 Inactive — residents see it nowhere, whatever the society settings say.
               </p>
             )}
+            <BasicControl service={service} />
             <Button
               variant="secondary"
               size="sm"
@@ -521,6 +585,9 @@ function toActiveFilter(value: string | undefined): ActiveFilter | undefined {
  *
  * FEAT-015: filtered on the server — search, category, status, "offered in" — with the
  * filters in the URL. The last result stays on screen, dimmed, while the next one loads.
+ *
+ * FEAT-051: a service can be Basic, offered in every society unless an admin turned it off
+ * in one. Turning it off for one society is the same switch as before, under "Manage societies".
  */
 export function AdminServicesPage() {
   const { filters, setFilters, clear, activeCount, generation } = useUrlFilters(FILTER_KEYS, FILTER_VALIDATORS);

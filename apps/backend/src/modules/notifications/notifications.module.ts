@@ -1,8 +1,10 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { Clock } from '../../common/clock';
 import { NotificationDispatchProcessor } from './notification-dispatch.processor';
 import { NotificationDispatchReconciler } from './notification-dispatch.reconciler';
 import { NOTIFICATION_CHANNEL, type NotificationChannel } from './notification-channel';
+import { NotificationInboxService } from './notification-inbox.service';
 import { NOTIFICATIONS_QUEUE, NotificationsService } from './notifications.service';
 import { StubSmsChannel } from './stub-sms.channel';
 import { TextbeeSmsChannel } from './textbee-sms.channel';
@@ -17,7 +19,8 @@ import { PushModule } from '../push/push.module';
  * the boot dispatch reconciler (ADR-0013).
  *
  * The outbox is domain-agnostic — round-specific rendering and fan-out live in
- * the rounds domain, which imports this module.
+ * the rounds domain, which imports this module. The resident's in-app list (FEAT-052)
+ * is served from the same rows; its routes live in `NotificationsApiModule`.
  */
 @Module({
   // FEAT-020: dispatching a notification also fans it out to the resident's push devices.
@@ -32,10 +35,12 @@ import { PushModule } from '../push/push.module';
         return config ? new TextbeeSmsChannel(config, redis) : new StubSmsChannel(redis);
       },
     },
+    Clock,
     NotificationsService,
+    NotificationInboxService,
     NotificationDispatchProcessor,
     NotificationDispatchReconciler,
   ],
-  exports: [NOTIFICATION_CHANNEL, NotificationsService, NotificationDispatchReconciler],
+  exports: [NOTIFICATION_CHANNEL, Clock, NotificationsService, NotificationInboxService, NotificationDispatchReconciler],
 })
 export class NotificationsModule {}

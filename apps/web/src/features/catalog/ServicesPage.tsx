@@ -105,7 +105,8 @@ function RoundStatus({
 /**
  * FEAT-022 (ADR-0033): no round is open, so the resident can ASK for one — and see who
  * else has. Asking again takes it back. When an admin opens a round for it, everyone who
- * asked is told (SMS + push) and lands on that round.
+ * asked is in it with one unit and is told so (FEAT-050, ADR-0060), which the card says
+ * BEFORE they ask.
  */
 function AskControl({ service, className }: { service: ServiceDto; className?: string }) {
   const ask = useServiceAsk();
@@ -147,6 +148,9 @@ function AskControl({ service, className }: { service: ServiceDto; className?: s
           )}
         </Button>
       </div>
+      <p className="text-micro text-ink-muted" data-testid="ask-terms">
+        When it opens, you’re in with {formatUnits(1, service)}. You can change it or leave.
+      </p>
       {ask.isError && (
         <p role="alert" className="text-micro font-bold text-danger-ink">
           {ask.error instanceof ApiError && ask.error.code === 'ROUND_ALREADY_OPEN'

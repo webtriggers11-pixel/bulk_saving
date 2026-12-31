@@ -205,6 +205,10 @@ export interface AdminServiceDto extends ServiceUnitLabels {
   category: string;
   imageUrl: string | null;
   active: boolean;
+  /** FEAT-051 (ADR-0061): offered in every society, unless an admin turned it off in one. */
+  basic: boolean;
+  /** FEAT-051: societies with no offering row yet, i.e. how many get it when `basic` is switched on. */
+  societiesWithout: number;
   createdAt: string;
   updatedAt: string;
   /** Per-society availability (FEAT-014). A society with no row has never been offered it. */
@@ -221,6 +225,8 @@ export interface CreateServiceBody {
   description: string;
   category: ServiceCategory;
   imageUrl?: string;
+  /** FEAT-051: default false. */
+  basic?: boolean;
   unitLabel?: string;
   unitLabelPlural?: string;
   unitDescription?: string;
@@ -234,6 +240,8 @@ export interface UpdateServiceBody {
   category?: ServiceCategory;
   imageUrl?: string | null;
   active?: boolean;
+  /** FEAT-051: true also offers it in every society that has no offering row. False changes no society. */
+  basic?: boolean;
   unitLabel?: string;
   unitLabelPlural?: string;
   unitDescription?: string | null;
@@ -763,7 +771,10 @@ export interface AdminSocietyDemand {
   residentsJoined: number;
 }
 
-/** FEAT-022: one service residents of one society are asking for, most-asked first. */
+/**
+ * FEAT-022: one service residents of one society are asking for. `GET /admin/rounds/asks` gives
+ * one pair's (null when nobody is waiting): exactly who opening a round there would add (FEAT-050).
+ */
 export interface AdminServiceAsk {
   society: { id: string; name: string };
   service: { id: string; name: string; slug: string };
@@ -830,6 +841,39 @@ export interface PushPayload {
   accent: Accent;
   icon: string;
   badge: string;
+}
+
+/* ---------------------------------------------------------------------------
+ * In-app notifications (FEAT-052, ADR-0062)
+ * ------------------------------------------------------------------------- */
+
+/** One message in the resident's in-app list. `GET /notifications` returns a page, newest first. */
+export interface AppNotificationDto {
+  id: string;
+  title: string;
+  body: string;
+  /** Path inside the app to open on tap, e.g. `/rounds?join=<id>`. */
+  url: string;
+  createdAt: string;
+  /** Null = unread. */
+  readAt: string | null;
+}
+
+/** `GET /notifications/unread-count`, and the reply to `POST /notifications/read`. */
+export interface UnreadCountDto {
+  unread: number;
+}
+
+/** Body of `POST /notifications/read`. */
+export interface MarkReadBody {
+  /** `createdAt` of the newest message on screen. It and everything older is read; a later one stays unread. */
+  upTo: string;
+}
+
+/** `GET` and `PATCH /notifications/preferences` (the PATCH body has the same shape). */
+export interface NotificationPreferencesDto {
+  /** Off = no push about group buys the resident has not joined, and no reminders. New ones still show in the in-app list. */
+  roundReminders: boolean;
 }
 
 /* ---------------------------------------------------------------------------

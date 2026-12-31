@@ -5,6 +5,9 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { VendorsModule } from '../vendors/vendors.module';
 import { AdminDashboardController } from './admin-dashboard.controller';
 import { RatingsService } from './ratings.service';
+import { ReminderSlotProcessor } from './reminder-slot.processor';
+import { REMINDER_SLOT_QUEUE, ReminderSlotScheduler } from './reminder-slot.scheduler';
+import { ReminderSlotService } from './reminder-slot.service';
 import { RoundCloserProcessor } from './round-closer.processor';
 import { RoundClosingReconciler } from './round-closing.reconciler';
 import { RoundClosingScheduler, ROUND_CLOSING_QUEUE } from './round-closing.scheduler';
@@ -23,8 +26,9 @@ import { RoundsService } from './rounds.service';
  * the admin dashboard, cross-society reads and assign / deliver / payment actions
  * (VendorsModule supplies vendor validation on assign). FEAT-006 adds the
  * round-side notification fan-out (`RoundNotificationsService`) and the
- * `round-reminder` queue that nudges participants 24h before the deadline;
- * NotificationsModule supplies the outbox those stage into. Imports
+ * `round-reminder` queue that nudges participants the day before the deadline;
+ * NotificationsModule supplies the outbox those stage into. FEAT-052 (ADR-0062) adds
+ * the repeating `reminder-slots` job that reminds residents who have NOT joined. Imports
  * AuthModule for the shared access-token + roles guards. `RoundsService` owns all
  * count + status mutations; `RoundCloserProcessor` only delegates to it.
  */
@@ -35,6 +39,7 @@ import { RoundsService } from './rounds.service';
     NotificationsModule,
     BullModule.registerQueue({ name: ROUND_CLOSING_QUEUE }),
     BullModule.registerQueue({ name: ROUND_REMINDER_QUEUE }),
+    BullModule.registerQueue({ name: REMINDER_SLOT_QUEUE }),
   ],
   controllers: [RoundsController, RoundsAdminController, AdminDashboardController],
   providers: [
@@ -47,6 +52,9 @@ import { RoundsService } from './rounds.service';
     RoundNotificationsService,
     RoundReminderScheduler,
     RoundReminderProcessor,
+    ReminderSlotService,
+    ReminderSlotScheduler,
+    ReminderSlotProcessor,
   ],
   exports: [
     RoundsService,

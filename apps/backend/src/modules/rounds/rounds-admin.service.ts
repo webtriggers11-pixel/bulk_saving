@@ -39,7 +39,7 @@ import {
 } from './rounds-admin.mapper';
 import { buildRoundDto, type RoundWithView } from './rounds.mapper';
 import { ROUND_TX_OPTIONS, RoundsService } from './rounds.service';
-import { waitingAskGroups } from './service-asks.query';
+import { asksWaitingFor, waitingAskGroups } from './service-asks.query';
 
 /**
  * Super-admin round management (FEAT-003 + FEAT-004, ADR-0010/0011): open a round
@@ -77,7 +77,7 @@ export class RoundsAdminService {
   ) {}
 
   /**
-   * Open a round. Validates: the service is offered + enabled (and active) in the
+   * Open a round. Validates: the society is switched on (else 400); the service is offered + enabled (and active) in the
    * society (else 400); tiers are non-empty with strictly ascending thresholds
    * and positive prices (else 400); the deadline is in the future (else 400); no
    * OPEN round already exists for the pair (else 409 ROUND_ALREADY_OPEN). Round +
@@ -88,6 +88,7 @@ export class RoundsAdminService {
 
     this.assertTiersValid(tiers);
     this.assertDeadlineFuture(body.deadline);
+    await this.assertSocietyActive(societyId);
     await this.assertServiceOffered(societyId, serviceId);
     await this.assertNoOpenRound(societyId, serviceId);
 
@@ -118,19 +119,22 @@ export class RoundsAdminService {
         });
         // Schedule the deadline-driven close (jobId = round id, delay = deadline − now).
         await this.scheduler.schedule(round.id, round.deadline);
-        // …and the FEAT-006 "closing soon" nudge 24h earlier. Scheduled in the
-        // same transaction for the same reason: Redis is already required here,
-        // so a queue failure should roll the round back rather than open a round
-        // whose queued follow-ups silently went missing. A round whose whole
-        // window is shorter than the 24h lead simply gets no reminder.
+        // …and the FEAT-006 "closing soon" nudge, at 10:00 IST the day before.
+        // Scheduled in the same transaction for the same reason: Redis is already
+        // required here, so a queue failure should roll the round back rather than
+        // open a round whose queued follow-ups silently went missing. A round opened
+        // after that moment simply gets no reminder.
         await this.reminders.schedule(round.id, round.deadline);
-        // FEAT-022: everyone who asked for this service hears it opened — staged here,
-        // so the message exists if and only if the round does (ADR-0013).
-        const askNotifications = await this.roundNotifications.stageAskOpened(tx, round);
-        return { round, askNotifications };
+        // FEAT-050 (ADR-0060): everyone who asked for this service is in it and is told so —
+        // staged here, so both exist if and only if the round does (ADR-0013).
+        const asked = await this.rounds.seatAskers(tx, round);
+        const dto = asked.seated > 0 ? await this.rounds.viewIn(tx, round.id, viewerResidentId) : buildRoundDto(round as RoundWithView);
+        // FEAT-052 (ADR-0062): then the rest of the society hears that it is open.
+        const announced = await this.roundNotifications.stageOpened(tx, round);
+        return { dto, staged: [...asked.staged, ...announced] };
       }, ROUND_TX_OPTIONS);
-      await this.roundNotifications.dispatch(created.askNotifications);
-      return buildRoundDto(created.round as RoundWithView);
+      await this.roundNotifications.dispatch(created.staged);
+      return created.dto;
     } catch (err) {
       // Partial unique index race: a concurrent open won → surface 409, never 500.
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -360,6 +364,23 @@ export class RoundsAdminService {
   }
 
   /**
+   * FEAT-050 AC4: who would be added if a round opened for this pair now. Null when nobody asked, and
+   * when no round can be opened there (switched off, not offered, or one is open already).
+   */
+  async getAsk(societyId: string, serviceId: string): Promise<AdminServiceAsk | null> {
+    const [offering, openRounds, waiting] = await Promise.all([
+      this.prisma.serviceOffering.findFirst({
+        where: { societyId, serviceId, enabled: true, service: { active: true }, society: { active: true } },
+        select: { society: { select: { id: true, name: true } }, service: { select: { id: true, name: true, slug: true } } },
+      }),
+      this.prisma.round.count({ where: { societyId, serviceId, status: RoundStatus.OPEN } }),
+      asksWaitingFor(this.prisma, societyId, serviceId),
+    ]);
+    if (!offering || openRounds > 0 || !waiting) return null;
+    return { ...offering, askCount: waiting.askCount, since: waiting.since.toISOString(), latest: waiting.latest.toISOString() };
+  }
+
+  /**
    * Assign a CLOSED_MET round to a vendor at the negotiated per-unit price. The
    * guarded write (lock, legality, vendor checks, one update) lives in
    * {@link RoundsService.assign}; this returns the refreshed admin detail.
@@ -494,6 +515,20 @@ export class RoundsAdminService {
       throw new BadRequestException({
         code: ErrorCode.BAD_REQUEST,
         message: 'Deadline must be in the future.',
+      });
+    }
+  }
+
+  /**
+   * FEAT-052: a round messages the whole society, so a switched-off one cannot open one, as
+   * {@link reopen} already refuses. An unknown society is left to {@link assertServiceOffered}.
+   */
+  private async assertSocietyActive(societyId: string): Promise<void> {
+    const society = await this.prisma.society.findUnique({ where: { id: societyId }, select: { active: true } });
+    if (society && !society.active) {
+      throw new BadRequestException({
+        code: ErrorCode.BAD_REQUEST,
+        message: 'This society is switched off. Switch it back on before opening a group buy.',
       });
     }
   }

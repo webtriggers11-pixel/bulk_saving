@@ -13,6 +13,7 @@ import type {
   AdminRoundParticipantDto,
   AdminRoundsQuery,
   AdminRoundSummaryDto,
+  AdminServiceAsk,
   AdminServiceDto,
   AdminServicesQuery,
   AdminSocietyDetailDto,
@@ -51,6 +52,7 @@ import {
   fetchAdminRound,
   fetchAdminRounds,
   fetchDashboard,
+  fetchRoundAsk,
   fetchServices,
   createSociety,
   deleteSociety,
@@ -94,6 +96,8 @@ export const adminKeys = {
   societiesFiltered: (filters: AdminSocietiesQuery) => ['admin', 'societies', filters] as const,
   /** FEAT-044: demand by society, paged. Under the dashboard prefix so its invalidation covers it. */
   demand: ['admin', 'dashboard', 'demand'] as const,
+  /** Under the dashboard prefix for the same reason. */
+  roundAsk: (societyId: string, serviceId: string) => ['admin', 'dashboard', 'ask', societyId, serviceId] as const,
   roundParticipants: (id: string) => ['admin', 'round', id, 'participants'] as const,
   userPledges: (id: string) => ['admin', 'user', id, 'pledges'] as const,
   society: (id: string) => ['admin', 'society', id] as const,
@@ -126,8 +130,17 @@ function invalidateRound(queryClient: QueryClient, id: string): void {
 }
 
 /** GET /admin/dashboard. */
-export function useAdminDashboard({ enabled = true }: { enabled?: boolean } = {}): UseQueryResult<AdminDashboardDto> {
-  return useQuery({ queryKey: adminKeys.dashboard, queryFn: fetchDashboard, enabled });
+export function useAdminDashboard(): UseQueryResult<AdminDashboardDto> {
+  return useQuery({ queryKey: adminKeys.dashboard, queryFn: fetchDashboard });
+}
+
+/** Who asked for this service in this society, once both are chosen; null when nobody did (FEAT-050). */
+export function useRoundAsk(societyId: string, serviceId: string): UseQueryResult<AdminServiceAsk | null> {
+  return useQuery({
+    queryKey: adminKeys.roundAsk(societyId, serviceId),
+    queryFn: () => fetchRoundAsk(societyId, serviceId),
+    enabled: societyId !== '' && serviceId !== '',
+  });
 }
 
 /** GET /admin/rounds with optional status / society filters (part of the key). */

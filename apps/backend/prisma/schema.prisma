@@ -45,6 +45,10 @@ enum NotificationType {
   SERVICE_ASK_OPENED
   // FEAT-039 (ADR-0048): a cancelled round the resident had pledged to is open again.
   ROUND_REOPENED
+  // FEAT-052 (ADR-0062): a group buy opened in the resident's society; and the timed nudge to
+  // residents who have not joined one that is open. Push and in-app only, never SMS.
+  ROUND_OPENED
+  ROUND_REMINDER
 }
 
 enum NotificationStatus {
@@ -87,6 +91,8 @@ model Resident {
   role       Role      @default(RESIDENT)
   // FEAT-035 (ADR-0045): an inactive resident cannot sign in or refresh.
   active     Boolean   @default(true)
+  // FEAT-052 (ADR-0062): off = no push about group buys this resident has not joined.
+  roundReminders Boolean @default(true)
   verifiedAt DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -114,6 +120,8 @@ model Service {
   category    String
   imageUrl    String?
   active      Boolean           @default(true)
+  // FEAT-051 (ADR-0061): offered in every society, unless an admin turned it off in one.
+  basic       Boolean           @default(false)
 
   // What ONE unit of this service is (FEAT-010, ADR-0019). `units` is the currency of
   // the whole mechanic — thresholds count them and `finalPrice × units` bills them — so
@@ -262,6 +270,9 @@ model Notification {
   // devices. The claim — not BullMQ job ids, which vanish when completed jobs are evicted
   // — is what stops a retried or reconciled dispatch from pushing it twice.
   pushQueuedAt DateTime?
+  // FEAT-052 (ADR-0062): null = unread. Set when the resident sees the in-app list, to the time of
+  // the newest message on it (not the clock's: see NotificationInboxService.markRead).
+  readAt     DateTime?
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
 

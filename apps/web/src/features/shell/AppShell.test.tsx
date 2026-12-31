@@ -44,7 +44,7 @@ describe('AppShell route coverage', () => {
     signOutAfterTest();
   });
 
-  it.each(['/', '/services', '/rounds', '/my-requests', '/profile'])('shows the tab bar on the resident route %s', (path) => {
+  it.each(['/', '/services', '/rounds', '/my-requests', '/profile', '/notifications'])('shows the tab bar on the resident route %s', (path) => {
     signIn();
     renderAppAt(path);
 
@@ -57,6 +57,15 @@ describe('AppShell route coverage', () => {
     renderAppAt('/profile');
 
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('the notifications route is its own screen, opened from the bell: no tab claims it (FEAT-052)', () => {
+    signIn();
+    renderAppAt('/notifications');
+
+    expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link').filter((link) => link.closest('nav'))).toHaveLength(4);
+    expect(screen.queryByTestId('tab-pill')).not.toBeInTheDocument();
   });
 
   it('shows NO tab bar on onboarding — there is nothing to navigate to yet', () => {

@@ -32,7 +32,7 @@ const ROUND_CLOSING_QUEUE = SEED_JOBS.closing.queue;
 const ROUND_CLOSING_JOB = SEED_JOBS.closing.job;
 const ROUND_REMINDER_QUEUE = SEED_JOBS.reminder.queue;
 const ROUND_REMINDER_JOB = SEED_JOBS.reminder.job;
-const REMINDER_LEAD_MS = SEED_JOBS.reminder.leadMs;
+const closingSoonAt = SEED_JOBS.reminder.remindAt;
 const reminderJobId = SEED_JOBS.reminder.jobId;
 const PENDING = ['delayed', 'waiting', 'active', 'prioritized'];
 
@@ -383,12 +383,12 @@ const BASE_AC_ROUND_PARTICIPANTS: ParticipantSeed[] = [
 
 /**
  * The lifecycle notifications a round in `status` has already sent to each participant.
- * The "closing soon" reminder fires REMINDER_LEAD_MS before the deadline — so it has
+ * The "closing soon" reminder fires at 10:00 IST the day before the deadline — so it has
  * already gone out iff that instant is past and fell inside the round's window.
  */
 function sentNotifications(r: RoundSeed): { type: NotificationType; sentAt: Date }[] {
   const closed = r.deadline;
-  const remindAt = new Date(r.deadline.getTime() - REMINDER_LEAD_MS);
+  const remindAt = closingSoonAt(r.deadline);
   const reminded = remindAt.getTime() <= now && remindAt > r.createdAt;
   const reminder: { type: NotificationType; sentAt: Date }[] = reminded
     ? [{ type: 'ROUND_CLOSING_SOON', sentAt: remindAt }]
@@ -420,7 +420,7 @@ function sentNotifications(r: RoundSeed): { type: NotificationType; sentAt: Date
 }
 
 /**
- * Give an OPEN round a close job at its deadline and a reminder job at deadline − lead,
+ * Give an OPEN round a close job at its deadline and a reminder job the day before it,
  * with the same ids and options the app's schedulers use. With `replace`, any existing
  * job is removed first (a demo round's old job carries the previous seed's deadline);
  * without it, a pending job is kept — the schedulers' own rule, for rounds we don't own.
@@ -433,7 +433,7 @@ async function scheduleJobs(
 ): Promise<void> {
   const jobs = [
     { queue: queues.closing, name: ROUND_CLOSING_JOB, id: roundId, attempts: SEED_JOBS.closing.attempts, delay: deadline.getTime() - Date.now() },
-    { queue: queues.reminder, name: ROUND_REMINDER_JOB, id: reminderJobId(roundId), attempts: SEED_JOBS.reminder.attempts, delay: deadline.getTime() - REMINDER_LEAD_MS - Date.now() },
+    { queue: queues.reminder, name: ROUND_REMINDER_JOB, id: reminderJobId(roundId), attempts: SEED_JOBS.reminder.attempts, delay: closingSoonAt(deadline).getTime() - Date.now() },
   ];
   for (const job of jobs) {
     const existing = await job.queue.getJob(job.id);
@@ -483,7 +483,9 @@ const NOTIFICATION_BODY: Record<NotificationType, (service: string) => string> =
   ROUND_ASSIGNED: (s) => `A vendor has been assigned for your ${s} booking.`,
   ROUND_DELIVERED: (s) => `Your ${s} service is marked delivered. Tell us how it went.`,
   ROUND_CANCELLED: (s) => `The ${s} group-buy was cancelled. You will not be charged.`,
-  SERVICE_ASK_OPENED: (s) => `You asked for ${s}. A group-buy is now open.`,
+  SERVICE_ASK_OPENED: (s) => `You asked for ${s}. A group-buy is open and you are in it.`,
+  ROUND_OPENED: (s) => `A ${s} group-buy is open in your society.`,
+  ROUND_REMINDER: (s) => `The ${s} group-buy closes soon and you have not joined yet.`,
   ROUND_REOPENED: (s) => `The ${s} group-buy is open again. Your pledge still stands.`,
 };
 

@@ -1,6 +1,6 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { INestApplication } from '@nestjs/common';
-import { NotificationType, type Resident, type Society } from '@prisma/client';
+import { NotificationStatus, NotificationType, type Resident, type Society } from '@prisma/client';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { AuthService } from '../src/modules/auth/auth.service';
@@ -148,7 +148,10 @@ describe('Web push (FEAT-020)', () => {
     // V2 P1: the completed job is evicted (a burst of 1,000+ others would do it) and the
     // dispatch retries during an SMS outage — the row claim still stops a second push.
     await (await queue.getJob(pushJobId(id, device.id)))?.remove();
+    // Still PENDING in that case, so it is the claim that is tested and not the row's status.
+    await prisma.notification.update({ where: { id }, data: { status: NotificationStatus.PENDING } });
     expect(await service.fanOut({ id, residentId: bob.id })).toBe(0);
+    await prisma.notification.update({ where: { id }, data: { status: NotificationStatus.SENT } });
     expect(await queue.getJob(pushJobId(id, device.id))).toBeUndefined();
     await new Promise((r) => setTimeout(r, 300));
     expect(push.to(e)).toHaveLength(1);

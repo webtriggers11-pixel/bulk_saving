@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/ui/page-header';
 import { SchemeToggle } from '../../components/ui/scheme-toggle';
 import { useAppearance } from '../../lib/appearance';
 import { AppearanceSheet, describeAppearance } from '../appearance/AppearanceSheet';
+import { RemindersRow } from '../notifications/RemindersRow';
 import { NotificationsRow } from '../push/NotificationsRow';
 
 /** Human label for a role enum — the resident should not read SUPER_ADMIN. */
@@ -119,7 +120,8 @@ function SettingsRow({
 /**
  * Profile tab (FEAT-008 AC4/AC5): who am I, log out, and the device-level
  * concerns of an installable app. Reads the session store, not the network, so
- * it works offline — it is the one page that must never need a request.
+ * it works offline. The one row that asks the server is the reminders setting
+ * (FEAT-052); the page never waits for it.
  *
  * FEAT-011 lays it out as a bento: a centred identity hero with the role as a
  * badge, then the facts as tiles. CHORE-024: below them, ONE list of this phone's
@@ -226,6 +228,8 @@ export function ProfilePage() {
 
         {/* FEAT-020: web push for this phone. */}
         <NotificationsRow />
+        {/* FEAT-052: which messages this PERSON gets, on every phone; kept on the server. */}
+        <RemindersRow />
 
         <SignOutButton variant="wide" />
       </div>

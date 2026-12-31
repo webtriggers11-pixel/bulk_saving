@@ -24,8 +24,8 @@ import {
   NotificationsService,
 } from '../src/modules/notifications/notifications.service';
 import { RoundReminderProcessor } from '../src/modules/rounds/round-reminder.processor';
+import { closingSoonAt } from '../src/modules/rounds/reminder-slot.rules';
 import {
-  REMINDER_LEAD_MS,
   ROUND_REMINDER_QUEUE,
   RoundReminderScheduler,
   reminderJobId,
@@ -76,6 +76,8 @@ describe('Notifications outbox (integration, needs DB + Redis)', () => {
     { threshold: 5, price: 900 },
     { threshold: 10, price: 700 },
   ];
+
+  const DAY_MS = 24 * 60 * 60 * 1_000;
 
   /** A round on its own fresh service (sidesteps the one-OPEN-per-service index). */
   const createRound = async (
@@ -564,7 +566,7 @@ describe('Notifications outbox (integration, needs DB + Redis)', () => {
       const round = await createRound();
       const row = await stageDirect(round.id, alice);
       const add = jest
-        .spyOn(sendQueue, 'add')
+        .spyOn(sendQueue, 'addBulk')
         .mockRejectedValue(new Error('redis is down') as never);
 
       await expect(notifications.dispatch([row.id])).resolves.toBeUndefined();
@@ -607,13 +609,16 @@ describe('Notifications outbox (integration, needs DB + Redis)', () => {
   });
 
   describe('closing-soon reminder', () => {
-    it('computes a delay of exactly one lead time before the deadline', () => {
+    it('computes the delay until 10:00 IST on the day before the deadline (ADR-0062)', () => {
       const now = new Date('2026-09-17T00:00:00.000Z');
-      const deadline = new Date(now.getTime() + 3 * REMINDER_LEAD_MS);
-      expect(RoundReminderScheduler.delayFor(deadline, now)).toBe(2 * REMINDER_LEAD_MS);
+      // 20 Sep, 05:30 IST: the reminder is due on 19 Sep at 10:00 IST = 04:30 UTC.
+      const deadline = new Date(now.getTime() + 3 * DAY_MS);
+      expect(RoundReminderScheduler.delayFor(deadline, now)).toBe(
+        new Date('2026-09-19T04:30:00.000Z').getTime() - now.getTime(),
+      );
     });
 
-    it('schedules no reminder when the whole window is shorter than the lead', async () => {
+    it('schedules no reminder when its time has already passed', async () => {
       const round = await createRound('OPEN', 0, new Date(Date.now() + 60 * 60 * 1_000));
       expect(await reminderScheduler.schedule(round.id, round.deadline)).toBe(false);
       expect(await reminderQueue.getJob(reminderJobId(round.id))).toBeUndefined();
@@ -638,7 +643,7 @@ describe('Notifications outbox (integration, needs DB + Redis)', () => {
         {
           societyId: society.id,
           serviceId: service.id,
-          deadline: new Date(Date.now() + 3 * REMINDER_LEAD_MS).toISOString(),
+          deadline: new Date(Date.now() + 3 * DAY_MS).toISOString(),
           tiers: TIERS,
         },
         alice.id,
@@ -668,7 +673,7 @@ describe('Notifications outbox (integration, needs DB + Redis)', () => {
         {
           societyId: society.id,
           serviceId: service.id,
-          deadline: new Date(Date.now() + 3 * REMINDER_LEAD_MS).toISOString(),
+          deadline: new Date(Date.now() + 3 * DAY_MS).toISOString(),
           tiers: TIERS,
         },
         alice.id,
@@ -681,9 +686,10 @@ describe('Notifications outbox (integration, needs DB + Redis)', () => {
     });
 
     it('fans out at FIRE time to the participants that exist then (real delayed job)', async () => {
-      // Deadline just over one lead time away → the reminder fires in ~1.5s.
-      const round = await createRound('OPEN', 0, new Date(Date.now() + REMINDER_LEAD_MS + 1_500));
+      const round = await createRound('OPEN', 0, new Date(Date.now() + 3 * DAY_MS));
       await reminderScheduler.schedule(round.id, round.deadline);
+      const job = await reminderQueue.getJob(reminderJobId(round.id));
+      expect(Math.abs(job!.timestamp + job!.delay - closingSoonAt(round.deadline).getTime())).toBeLessThan(5_000);
       // Alice joins AFTER the job was scheduled — she must still be reminded.
       await rounds.join(round.id, society.id, alice.id, 3);
 
@@ -698,6 +704,8 @@ describe('Notifications outbox (integration, needs DB + Redis)', () => {
           }
         };
         reminderEvents.on('completed', done);
+        // Its real time is days away (a fixed hour, ADR-0062): bring the queued job forward.
+        job!.changeDelay(500).catch(reject);
       });
 
       const staged = await rowsFor(round.id, NotificationType.ROUND_CLOSING_SOON);

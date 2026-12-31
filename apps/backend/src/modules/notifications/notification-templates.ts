@@ -12,8 +12,7 @@ import { type UnitLabelled, formatUnits, unitLabelFor } from '../rounds/units';
  *  - a body stays within {@link MAX_SMS_LENGTH}, so a long service name can
  *    never produce a message the provider would split or reject;
  *  - a body promises only what the system actually sends. There is no scheduling
- *    message, no "a new round opened" broadcast and no rating request in v1, so
- *    no template may imply one (V2 P1-3).
+ *    message, so no template may imply one (V2 P1-3).
  */
 
 /** Hard cap on a rendered body. Long inputs are truncated, never dropped. */
@@ -21,6 +20,12 @@ export const MAX_SMS_LENGTH = 320;
 
 /** Product name used as the message prefix, so a resident knows who is texting. */
 const SENDER = 'BulkSaving';
+
+/** The body as shown inside the app, where "BulkSaving: " in front of every line says nothing. */
+export function withoutSender(body: string): string {
+  const prefix = `${SENDER}: `;
+  return body.startsWith(prefix) ? body.slice(prefix.length) : body;
+}
 
 /** Timezone every deadline is rendered in — the product is India-only (BRIEF). */
 const TIMEZONE = 'Asia/Kolkata';
@@ -75,8 +80,12 @@ export type TemplateInput =
   | { type: typeof NotificationType.ROUND_CANCELLED; round: RoundForMessage }
   /** FEAT-039: a cancelled round the resident had pledged to is open again; the pledge stands. */
   | { type: typeof NotificationType.ROUND_REOPENED; round: RoundForMessage; units: number }
-  /** FEAT-022: the round a resident asked for has opened. */
-  | { type: typeof NotificationType.SERVICE_ASK_OPENED; round: RoundForMessage };
+  /** FEAT-022, FEAT-050: the round a resident asked for has opened, and they are in it. */
+  | { type: typeof NotificationType.SERVICE_ASK_OPENED; round: RoundForMessage; units: number }
+  /** FEAT-052: a group buy opened in the resident's society. `bestPrice` = its cheapest tier. */
+  | { type: typeof NotificationType.ROUND_OPENED; round: RoundForMessage; bestPrice: number | null }
+  /** FEAT-052: open group buys the resident has not joined, soonest deadline first (at least one). */
+  | { type: typeof NotificationType.ROUND_REMINDER; rounds: [RoundForMessage, ...RoundForMessage[]] };
 
 /** `700` -> `₹700`. Integer rupees throughout (ADR-0012). */
 function rupees(amount: number): string {
@@ -228,9 +237,31 @@ function reopened(input: Extract<TemplateInput, { type: 'ROUND_REOPENED' }>): st
 
 function askOpened(input: Extract<TemplateInput, { type: 'SERVICE_ASK_OPENED' }>): string {
   return (
-    `${SENDER}: You asked, and it is open — a ${input.round.serviceName} group buy has started in your society. ` +
-    `Join before ${formatDeadline(input.round.deadline)}; the more neighbours join, the lower the price.`
+    `${SENDER}: You asked, and it is open — you're in the ${input.round.serviceName} group buy with ${units(input.units, input.round)}. ` +
+    `Change it or leave before ${formatDeadline(input.round.deadline)}; the more neighbours join, the lower the price.`
   );
+}
+
+function opened(input: Extract<TemplateInput, { type: 'ROUND_OPENED' }>): string {
+  const price = input.bestPrice === null ? '' : `, as low as ${rupees(input.bestPrice)}/${per(input.round)} if enough neighbours join`;
+  return (
+    `${SENDER}: The ${input.round.serviceName} group buy is open in your society${price}. ` +
+    `Join before ${formatDeadline(input.round.deadline)}.`
+  );
+}
+
+function reminder(input: Extract<TemplateInput, { type: 'ROUND_REMINDER' }>): string {
+  const [first, ...rest] = input.rounds;
+  const closes = formatDeadline(first.deadline);
+  if (rest.length === 0) {
+    return (
+      `${SENDER}: The ${first.serviceName} group buy in your society closes ${closes}, and you haven't joined yet. ` +
+      `The more neighbours join, the lower the price.`
+    );
+  }
+  const names = input.rounds.map((r) => r.serviceName);
+  const list = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${SENDER}: ${names.length} group buys you haven't joined: ${list}. The first closes ${closes}.`;
 }
 
 /**
@@ -258,5 +289,9 @@ export function renderNotification(input: TemplateInput): string {
       return clamp(askOpened(input));
     case NotificationType.ROUND_REOPENED:
       return clamp(reopened(input));
+    case NotificationType.ROUND_OPENED:
+      return clamp(opened(input));
+    case NotificationType.ROUND_REMINDER:
+      return clamp(reminder(input));
   }
 }

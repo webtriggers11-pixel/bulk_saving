@@ -25,6 +25,7 @@ import { useCountUp } from './useCountUp';
 import { RoundsSkeleton } from './RoundsSkeleton';
 import { PriceLadder } from './PriceLadder';
 import { RoundsSummary } from './RoundsSummary';
+import { NotificationBell } from '../notifications/NotificationBell';
 import { PushPrompt } from '../push/PushPrompt';
 import { InviteButton } from './InviteButton';
 import { Celebrate } from './Celebrate';
@@ -576,8 +577,12 @@ export function RoundsPage() {
   // the same round again still scrolls and still clears the param (V2 r2 P3).
   const location = useLocation();
   const handled = useRef<string | null>(null);
+  // FEAT-052: a message can be about a round newer than the cached list. Until this visit's own
+  // fetch has landed, "not in the list" does not mean closed, so neither the notice nor the scroll goes ahead.
+  const listed = Boolean(requested && data?.some((round) => round.id === requested));
+  const settled = listed || (query.isFetchedAfterMount && !query.isError);
   useEffect(() => {
-    if (!joinParam || !data || handled.current === location.key) return;
+    if (!joinParam || !data || !settled || handled.current === location.key) return;
     handled.current = location.key;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
     document.getElementById(`round-${joinParam}`)?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
@@ -589,8 +594,8 @@ export function RoundsPage() {
       },
       { replace: true },
     );
-  }, [joinParam, data, setSearchParams, location.key]);
-  const requestedGone = Boolean(requested && data && !data.some((round) => round.id === requested));
+  }, [joinParam, data, settled, setSearchParams, location.key]);
+  const requestedGone = Boolean(requested && data && settled && !listed);
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 p-[22px]">
@@ -599,9 +604,12 @@ export function RoundsPage() {
         title="Group buys"
         subtitle="Open rounds in your society"
         action={
-          <Button variant="secondary" size="icon" aria-label="Back" onClick={() => navigate('/')}>
-            <Icon name="back" size={20} strokeWidth={2.1} />
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <NotificationBell />
+            <Button variant="secondary" size="icon" aria-label="Back" onClick={() => navigate('/')}>
+              <Icon name="back" size={20} strokeWidth={2.1} />
+            </Button>
+          </div>
         }
       />
 

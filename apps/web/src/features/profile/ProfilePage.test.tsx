@@ -5,11 +5,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfilePage } from './ProfilePage';
 import { resetInstallPrompt } from '../shell/useInstallPrompt';
 import { useAuthStore } from '../auth/auth.store';
+import { notificationKeys } from '../notifications/useNotifications';
+import { pagedData } from '../../test/page';
 import { signIn, signOutAfterTest } from '../../test/session';
 
 const navigate = vi.fn();
 const endSession = vi.fn().mockResolvedValue({ signedOut: true });
 vi.mock('../auth/auth.api', () => ({ endSession: (...args: unknown[]) => endSession(...args) }));
+// FEAT-052: the reminders row asks the server for its setting.
+vi.mock('../notifications/notifications.api', () => ({
+  fetchNotifications: vi.fn(),
+  fetchUnreadCount: vi.fn(),
+  markRead: vi.fn(),
+  fetchPreferences: vi.fn(async () => ({ roundReminders: true })),
+  updatePreferences: vi.fn(),
+}));
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return { ...actual, useNavigate: () => navigate };
@@ -77,6 +87,10 @@ describe('ProfilePage', () => {
   it('logs out: clears the session, clears cached server data, lands on onboarding', async () => {
     const { client } = renderProfile();
     client.setQueryData(['rounds'], [{ id: 'round-1' }]);
+    // FEAT-052: a person's messages, their count and their setting are theirs alone.
+    await waitFor(() => expect(client.getQueryData(notificationKeys.preferences)).toEqual({ roundReminders: true }));
+    client.setQueryData(notificationKeys.list, pagedData([{ id: 'n-1', title: 'New group buy' }]));
+    client.setQueryData(notificationKeys.unread, { unread: 3 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
     // FEAT-024: it asks first.
@@ -89,6 +103,9 @@ describe('ProfilePage', () => {
     expect(endSession).toHaveBeenCalledWith({ refreshToken: 'test-refresh-token' });
     // ADR-0015: the next resident on this phone must not see these rounds.
     expect(client.getQueryData(['rounds'])).toBeUndefined();
+    for (const queryKey of Object.values(notificationKeys)) {
+      expect(client.getQueryData(queryKey), queryKey.join(' ')).toBeUndefined();
+    }
     expect(navigate).toHaveBeenCalledWith('/onboard', { replace: true });
   });
 
@@ -139,6 +156,17 @@ describe('ProfilePage', () => {
     });
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument());
+  });
+
+  it('has the group-buy reminders switch even where this phone cannot get push (FEAT-052)', async () => {
+    renderProfile();
+    // jsdom has no Push API, like an iPhone browser tab: the row above is switched off...
+    await waitFor(() => expect(screen.getByTestId('notifications-line')).toHaveTextContent('Home Screen'));
+    expect(screen.getByRole('switch', { name: 'Notifications on this phone' })).toBeDisabled();
+    // ...and this one, a setting of the person on the server, still works.
+    const reminders = screen.getByRole('switch', { name: 'New group buys and reminders' });
+    await waitFor(() => expect(reminders).toBeEnabled());
+    expect(reminders).toHaveAttribute('aria-checked', 'true');
   });
 
   it('reports the connection state', async () => {

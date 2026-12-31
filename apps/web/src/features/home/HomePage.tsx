@@ -10,6 +10,7 @@ import { QueryErrorState } from '../../components/QueryState';
 import { queryStalled } from '../../lib/offline';
 import { Card, CardEyebrow, CardTitle } from '../../components/ui/card';
 import { Monogram } from '../../components/ui/monogram';
+import { NotificationBell } from '../notifications/NotificationBell';
 import { HomeSkeleton } from './HomeSkeleton';
 import { GroupBuysLead } from './GroupBuysLead';
 
@@ -28,13 +29,16 @@ export function HomePage() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-5 p-[22px]">
       <header className="animate-rise flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="animate-breathe flex h-[38px] w-[38px] items-center justify-center rounded-chip paint-mono text-on-fill shadow-accent">
+        {/* FEAT-052: with three controls beside it the name no longer fits one line at 360px, so
+            it may break between its two words, as tall as the buttons. The controls never shrink. */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="animate-breathe flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-chip paint-mono text-on-fill shadow-accent">
             <Icon name="bolt" size={20} strokeWidth={1.9} />
           </span>
-          <h1 className="text-headline font-extrabold text-ink">Bulk&nbsp;Saving</h1>
+          <h1 className="min-w-0 text-headline font-extrabold text-ink">Bulk Saving</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
           {/* FEAT-016: the night switch — the new scheme grows from this button. */}
           <SchemeToggle />
           <SignOutButton variant="icon" />

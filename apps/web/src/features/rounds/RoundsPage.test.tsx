@@ -7,7 +7,9 @@ import type { RoundDto } from '@bulk/shared';
 import { RoundsPage } from './RoundsPage';
 import { formatClosingDate } from './formatCountdown';
 import { fetchRounds, joinRound, leaveRound, updatePledge } from './rounds.api';
+import { fetchUnreadCount } from '../notifications/notifications.api';
 import { page } from '../../test/page';
+import { signIn, signOutAfterTest } from '../../test/session';
 
 // Mock the whole API module so the hooks resolve against these fakes, never fetch.
 vi.mock('./rounds.api', () => ({
@@ -15,6 +17,15 @@ vi.mock('./rounds.api', () => ({
   joinRound: vi.fn(),
   updatePledge: vi.fn(),
   leaveRound: vi.fn(),
+}));
+
+// FEAT-052: the bell in the header asks for its count.
+vi.mock('../notifications/notifications.api', () => ({
+  fetchNotifications: vi.fn(),
+  fetchUnreadCount: vi.fn(async () => ({ unread: 0 })),
+  markRead: vi.fn(),
+  fetchPreferences: vi.fn(),
+  updatePreferences: vi.fn(),
 }));
 
 const fetchRoundsMock = vi.mocked(fetchRounds);
@@ -254,6 +265,23 @@ describe('RoundsPage', () => {
       onlineManager.setOnline(true);
       expect(await screen.findByText(/Couldn.t update your pledge/)).toBeInTheDocument();
     });
+  });
+});
+
+describe('RoundsPage header (FEAT-052)', () => {
+  afterEach(() => {
+    signOutAfterTest();
+  });
+
+  it('has the bell with its count, next to Back', async () => {
+    signIn();
+    vi.mocked(fetchUnreadCount).mockResolvedValueOnce({ unread: 2 });
+    fetchRoundsMock.mockResolvedValue(page([openRound]));
+    renderPage();
+    const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
+    const header = screen.getByRole('heading', { name: 'Group buys' }).closest('header');
+    expect(header).toContainElement(bell);
+    expect(header).toContainElement(screen.getByRole('button', { name: 'Back' }));
   });
 });
 

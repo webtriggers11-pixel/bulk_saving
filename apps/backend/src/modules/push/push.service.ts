@@ -1,7 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { PushSubscribeBody } from '@bulk/shared';
-import type { Notification, PushSubscription } from '@prisma/client';
+import { NotificationStatus, type Notification, type PushSubscription } from '@prisma/client';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PUSH_SENDER, type PushSender } from './push-sender';
@@ -101,7 +101,8 @@ export class PushService {
   async fanOut(notification: Pick<Notification, 'id' | 'residentId'>): Promise<number> {
     if (!this.sender.enabled) return 0;
     const { count: claimed } = await this.prisma.notification.updateMany({
-      where: { id: notification.id, pushQueuedAt: null },
+      // PENDING too: a reopen may have withdrawn the message since the send job read it (FEAT-052).
+      where: { id: notification.id, pushQueuedAt: null, status: NotificationStatus.PENDING },
       data: { pushQueuedAt: new Date() },
     });
     if (claimed === 0) return 0;

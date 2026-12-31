@@ -108,6 +108,17 @@ export class JoinRoundDto implements JoinRoundBody {
   units!: number;
 }
 
+/** `GET /admin/rounds/asks` query (FEAT-050): one society and one service. */
+export class RoundAskQueryDto {
+  @IsString()
+  @IsNotEmpty()
+  societyId!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  serviceId!: string;
+}
+
 /** `GET /admin/rounds` query (FEAT-005): optional status + society filters. */
 export class AdminRoundsQueryDto extends PageQueryDto implements AdminRoundsQuery {
   @IsOptional()

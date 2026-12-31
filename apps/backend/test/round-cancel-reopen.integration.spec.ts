@@ -125,7 +125,11 @@ describe('Cancel with a reason, and reopen (integration, needs DB + Redis)', () 
     const otherToken = (await auth.issueTokens(other)).accessToken;
     await http().post(`/catalog/${service.id}/ask`).set('Authorization', `Bearer ${residentToken}`).expect(200);
     await http().post(`/catalog/${service.id}/ask`).set('Authorization', `Bearer ${otherToken}`).expect(200);
-    await reopen(id).expect(201);
+    const res = await reopen(id).expect(201);
+    // FEAT-050 AC5: the standing pledge of 2 is untouched and the new asker is in with 1.
+    expect(res.body.data.unitsCount).toBe(3);
+    const pledges = await prisma.roundParticipant.findMany({ where: { roundId: id }, select: { residentId: true, units: true } });
+    expect(new Map(pledges.map((p) => [p.residentId, p.units]))).toEqual(new Map([[resident.id, 2], [other.id, 1]]));
     const mine = await prisma.notification.findMany({ where: { roundId: id, residentId: resident.id } });
     expect(mine.filter((n) => n.type === 'SERVICE_ASK_OPENED')).toHaveLength(0);
     const theirs = await prisma.notification.findMany({ where: { roundId: id, residentId: other.id, type: 'SERVICE_ASK_OPENED' } });

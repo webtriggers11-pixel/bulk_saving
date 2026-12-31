@@ -1,6 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import { Queue } from 'bullmq';
+import { closingSoonAt } from './reminder-slot.rules';
 import { ROUND_JOB_BACKOFF, ROUND_JOB_REMOVE_ON_FAIL } from './round-closing.scheduler';
 
 /** BullMQ queue for the "closing soon" reminder (FEAT-006, ADR-0013). */
@@ -13,9 +14,6 @@ export const ROUND_REMINDER_JOB = 'remind-round';
 export interface RoundReminderJobData {
   roundId: string;
 }
-
-/** How long before the deadline the reminder fires. ADR-0013 revisit trigger if ops disagree. */
-export const REMINDER_LEAD_MS = 24 * 60 * 60 * 1_000;
 
 /** Reminder retries: a transient DB/Redis error must not silently drop the nudge. */
 export const ROUND_REMINDER_ATTEMPTS = 3;
@@ -30,8 +28,10 @@ export function reminderJobId(roundId: string): string {
 }
 
 /**
- * Schedules (and unschedules) the pre-deadline reminder for a round. One delayed
- * job per round, `jobId = reminder-<round id>`, so scheduling is de-duplicated
+ * Schedules (and unschedules) the pre-deadline reminder for a round's PARTICIPANTS, at
+ * {@link closingSoonAt} (FEAT-052, ADR-0062; it used to be the deadline minus 24 h, which could
+ * fall at night). Residents who have not joined are reminded by {@link ReminderSlotScheduler}'s
+ * job instead. One delayed job per round, `jobId = reminder-<round id>`, so scheduling is de-duplicated
  * and a close/cancel can remove it by id.
  *
  * Deliberately mirrors {@link RoundClosingScheduler}: same idempotency rules,
@@ -47,20 +47,18 @@ export class RoundReminderScheduler {
   ) {}
 
   /**
-   * The delay until `deadline − lead`, or null when that instant has already
-   * passed — a round whose whole window is shorter than the lead gets no
-   * reminder rather than an immediate one that would arrive with the join
-   * confirmation.
+   * The delay until {@link closingSoonAt}, or null when that instant has already
+   * passed — a round opened too late for it gets no reminder rather than an
+   * immediate one that would arrive with the join confirmation.
    */
   static delayFor(deadline: Date, now: Date = new Date()): number | null {
-    const fireAt = deadline.getTime() - REMINDER_LEAD_MS;
-    const delay = fireAt - now.getTime();
+    const delay = closingSoonAt(deadline).getTime() - now.getTime();
     return delay > 0 ? delay : null;
   }
 
   /**
-   * Ensure a reminder job exists for the round, firing `REMINDER_LEAD_MS` before
-   * the deadline. Idempotent: a pending job is kept as-is; a leftover
+   * Ensure a reminder job exists for the round, firing at 10:00 IST on the day
+   * before the deadline. Idempotent: a pending job is kept as-is; a leftover
    * failed/completed job under the same id is removed first (BullMQ would
    * otherwise silently ignore the add). Returns true if a job is now scheduled.
    */
@@ -95,7 +93,8 @@ export class RoundReminderScheduler {
 
   /**
    * Move a round's reminder to a new deadline (FEAT-038, V2 P2-1/P2-2). Delayed → `changeDelay`.
-   * A deadline pulled inside the 24 h lead fires the reminder NOW instead of dropping it; the
+   * A deadline whose reminder time has passed fires the reminder NOW instead of dropping it (at
+   * night, quiet hours hold what it stages); the
    * `ROUND_CLOSING_SOON:<round>:<resident>` dedupe key stops anyone getting it twice. A deadline
    * already past: nothing to remind about.
    */

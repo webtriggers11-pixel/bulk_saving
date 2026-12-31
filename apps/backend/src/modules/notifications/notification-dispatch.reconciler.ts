@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { PENDING_SCAN_LIMIT, NotificationsService } from './notifications.service';
+import { NOTIFICATION_BATCH, NotificationsService, type PendingRow } from './notifications.service';
 
 /**
  * Safety net for the outbox (FEAT-006, ADR-0013). Staging is transactional but
@@ -46,24 +46,27 @@ export class NotificationDispatchReconciler implements OnApplicationBootstrap {
 
   /**
    * Re-dispatch PENDING rows that have no live job. Pass `ids` to scope it (the
-   * tests do); otherwise every PENDING row is considered. Returns how many were
+   * tests do); otherwise every PENDING row is considered, a page at a time. There is no
+   * cap: a whole society's messages held overnight all have a job, and would fill any
+   * fixed scan and hide the ones that lost theirs (FEAT-052 V2). Returns how many were
    * re-dispatched.
    */
   async reconcile(ids?: string[]): Promise<number> {
-    const pending = ids ?? (await this.notifications.listPending()).map((n) => n.id);
-    if (!ids && pending.length === PENDING_SCAN_LIMIT) {
-      this.logger.warn(
-        `Notification backlog hit the ${PENDING_SCAN_LIMIT}-row scan cap; ` +
-          `the remainder waits for the next boot`,
-      );
+    if (ids) return this.redispatch(ids);
+    let redispatched = 0;
+    let last: PendingRow | undefined;
+    for (;;) {
+      const page = await this.notifications.listPending(last);
+      redispatched += await this.redispatch(page.map((row) => row.id));
+      if (page.length < NOTIFICATION_BATCH) return redispatched;
+      last = page[page.length - 1];
     }
-    const candidates = pending;
-    const orphaned: string[] = [];
-    for (const id of candidates) {
-      if (!(await this.notifications.hasPendingJob(id))) {
-        orphaned.push(id);
-      }
-    }
+  }
+
+  /** Queue the ones without a live job; returns how many. */
+  private async redispatch(ids: string[]): Promise<number> {
+    const live = await Promise.all(ids.map((id) => this.notifications.hasPendingJob(id)));
+    const orphaned = ids.filter((_id, i) => !live[i]);
     await this.notifications.dispatch(orphaned);
     return orphaned.length;
   }

@@ -5,6 +5,7 @@ import {
   type TemplateInput,
   formatDeadline,
   renderNotification,
+  withoutSender,
 } from './notification-templates';
 
 /** 18 Sep 2026, 23:30 IST — fixed so the rendered text is machine-independent. */
@@ -47,8 +48,10 @@ const ALL_INPUTS: TemplateInput[] = [
   },
   { type: NotificationType.ROUND_DELIVERED, round },
   { type: NotificationType.ROUND_CANCELLED, round },
-  { type: NotificationType.SERVICE_ASK_OPENED, round },
+  { type: NotificationType.SERVICE_ASK_OPENED, round, units: 1 },
   { type: NotificationType.ROUND_REOPENED, round, units: 2 },
+  { type: NotificationType.ROUND_OPENED, round, bestPrice: 700 },
+  { type: NotificationType.ROUND_REMINDER, rounds: [round] },
 ];
 
 describe('formatDeadline', () => {
@@ -162,10 +165,11 @@ describe('renderNotification — per type', () => {
   });
 
   it('no message promises a follow-up the system does not send', () => {
-    // V2 P1-3: there is no scheduling message and no "a new round opened"
-    // broadcast, so no template may imply one. NOTE: the rating ask is no longer
-    // forbidden — FEAT-007 ships rating, so ROUND_DELIVERED may (and does) ask for
-    // one. It is asserted positively in its own test below.
+    // V2 P1-3: there is no scheduling message, and nobody promises that a closed round
+    // will be followed by another, so no template may imply either. Since FEAT-052 the
+    // society IS told when a round opens (ROUND_OPENED), but that reports a round that
+    // exists; it does not promise the next one. The rating ask is no longer forbidden:
+    // FEAT-007 ships rating, and ROUND_DELIVERED asks for one (tested above).
     const forbidden = [
       'text you the schedule',
       'confirm the visit time',
@@ -180,10 +184,42 @@ describe('renderNotification — per type', () => {
     }
   });
 
-  it('SERVICE_ASK_OPENED tells the asker their round opened, and by when to join (FEAT-022)', () => {
+  it('SERVICE_ASK_OPENED tells the asker they are in, with how much, and until when they can change it (FEAT-050)', () => {
     const body = renderNotification(ALL_INPUTS[7]);
-    expect(body).toContain('You asked, and it is open');
-    expect(body).toContain('Join before');
+    expect(body).toContain("You asked, and it is open — you're in");
+    expect(body).toMatch(/with 1 \S/);
+    expect(body).toContain('Change it or leave before 18 Sep, 11:30 pm');
+  });
+
+  it('ROUND_OPENED names the service, its best price as conditional, and until when to join (FEAT-052)', () => {
+    const body = renderNotification({ type: NotificationType.ROUND_OPENED, round: painting, bestPrice: 2800 });
+    expect(body).toContain('Painting group buy is open in your society');
+    expect(body).toContain('as low as ₹2800/room if enough neighbours join');
+    expect(body).toContain('Join before 18 Sep, 11:30 pm');
+  });
+
+  it('ROUND_OPENED says nothing about a price when the round has no tiers', () => {
+    const body = renderNotification({ type: NotificationType.ROUND_OPENED, round: painting, bestPrice: null });
+    expect(body).toContain('is open in your society. Join before');
+    expect(body).not.toContain('₹');
+    expect(body).not.toContain('null');
+  });
+
+  it('ROUND_REMINDER for one round says which, that you are not in it, and when it closes (FEAT-052)', () => {
+    const body = renderNotification({ type: NotificationType.ROUND_REMINDER, rounds: [painting] });
+    expect(body).toContain('Painting group buy in your society closes 18 Sep, 11:30 pm');
+    expect(body).toContain("you haven't joined yet");
+  });
+
+  it('ROUND_REMINDER for several rounds lists them all in one message, with the FIRST deadline', () => {
+    const later = { ...round, deadline: new Date('2026-09-25T18:00:00.000Z') };
+    const cleaning = { ...later, serviceName: 'Deep cleaning' };
+    const two = renderNotification({ type: NotificationType.ROUND_REMINDER, rounds: [painting, later] });
+    expect(two).toContain("2 group buys you haven't joined: Painting and AC servicing.");
+    expect(two).toContain('The first closes 18 Sep, 11:30 pm');
+    expect(two).not.toContain('25 Sep');
+    const three = renderNotification({ type: NotificationType.ROUND_REMINDER, rounds: [painting, later, cleaning] });
+    expect(three).toContain("3 group buys you haven't joined: Painting, AC servicing and Deep cleaning.");
   });
 
   it('ROUND_CANCELLED reports the cancellation and that nothing is owed', () => {
@@ -300,9 +336,21 @@ describe('renderNotification — rules that hold for every type', () => {
   it('stays within the SMS cap even with an absurdly long service name', () => {
     const longRound = { ...round, serviceName: 'A'.repeat(500) };
     for (const input of ALL_INPUTS) {
-      const body = renderNotification({ ...input, round: longRound } as TemplateInput);
+      const body = renderNotification(
+        (input.type === NotificationType.ROUND_REMINDER
+          ? { ...input, rounds: [longRound, longRound] }
+          : { ...input, round: longRound }) as TemplateInput,
+      );
       expect(body.length).toBeLessThanOrEqual(MAX_SMS_LENGTH);
     }
+  });
+
+  it('withoutSender drops the sender from the front of every body, and nothing else (FEAT-052)', () => {
+    for (const input of ALL_INPUTS) {
+      const body = renderNotification(input);
+      expect(`BulkSaving: ${withoutSender(body)}`).toBe(body);
+    }
+    expect(withoutSender('Open BulkSaving: it is there')).toBe('Open BulkSaving: it is there');
   });
 
   it('keeps normal bodies comfortably under the cap', () => {

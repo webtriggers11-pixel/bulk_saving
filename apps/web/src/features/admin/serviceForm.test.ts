@@ -6,6 +6,7 @@ import {
   SERVICE_CATEGORY_OPTIONS,
   UNIT_DESCRIPTION_MAX,
   UNIT_LABEL_MAX,
+  basicQuestion,
   groupByCategory,
   parseIndicativePrice,
   slugify,
@@ -52,6 +53,8 @@ const stored: AdminServiceDto = {
   unitLabelPlural: 'units',
   unitDescription: null,
   active: true,
+  basic: false,
+  societiesWithout: 0,
   createdAt: '2026-09-16T10:00:00.000Z',
   updatedAt: '2026-09-16T10:00:00.000Z',
   offerings: [],
@@ -128,6 +131,35 @@ describe('request bodies', () => {
   it('update: a changed category is sent; cleared labels restore unit/units; cleared scope is null', () => {
     const body = toUpdateServiceBody({ ...valid, unitLabel: '', unitLabelPlural: '' }, stored.category);
     expect(body).toMatchObject({ category: 'Utilities', unitLabel: 'unit', unitLabelPlural: 'units', unitDescription: null });
+  });
+
+  it('neither form sends basic: only its own switch does, after asking (FEAT-051)', () => {
+    expect(toCreateServiceBody(valid)).not.toHaveProperty('basic');
+    expect(toUpdateServiceBody(valid, 'Utilities')).not.toHaveProperty('basic');
+  });
+});
+
+describe('basicQuestion (FEAT-051)', () => {
+  const on = (societiesWithout: number) => basicQuestion({ name: 'Car Wash', societiesWithout }, true);
+  const RULES = 'Where it was turned off, it stays off. New societies start with it.';
+
+  it('switching on: says how many societies get it now, and the two rules', () => {
+    expect(on(12)).toMatchObject({ basic: true, title: 'Make Car Wash basic?', consequence: `12 societies get it now. ${RULES}` });
+  });
+
+  it('switching on: one society is singular, and none reads as "no change", not "0 societies"', () => {
+    expect(on(1).consequence).toBe(`1 society gets it now. ${RULES}`);
+    expect(on(0).consequence).toBe(`No society changes now. ${RULES}`);
+  });
+
+  it('switching off: says that nobody loses it, whatever the count', () => {
+    for (const societiesWithout of [0, 5]) {
+      expect(basicQuestion({ name: 'Car Wash', societiesWithout }, false)).toMatchObject({
+        basic: false,
+        title: 'Stop giving Car Wash to new societies?',
+        consequence: 'No society loses it. Only new societies stop getting it.',
+      });
+    }
   });
 });
 

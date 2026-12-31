@@ -31,6 +31,22 @@ describe('PushSendProcessor (FEAT-020)', () => {
     expect(push.recordSuccess).toHaveBeenCalledWith('d1');
   });
 
+  it.each([
+    ['a reminder until 21:00 IST', 'ROUND_REMINDER', 2 * 60 * 60],
+    ['anything else for a day', 'ROUND_CLOSED_MET', 24 * 60 * 60],
+  ])('asks the push service to keep %s (FEAT-052)', async (_name, type, ttlSeconds) => {
+    jest.useFakeTimers({ now: new Date('2027-01-05T19:00:00+05:30') });
+    try {
+      const { sender, processor, job } = setup(async () => undefined, {
+        findNotification: jest.fn().mockResolvedValue({ ...notification, type }),
+      });
+      await processor.process(job(0));
+      expect((sender.send as jest.Mock).mock.calls[0][2]).toMatchObject({ ttlSeconds });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('a device the push service says is gone (410) is deleted, and the job is NOT retried', async () => {
     const { push, processor, job } = setup(async () => {
       throw new PushGoneError(410);

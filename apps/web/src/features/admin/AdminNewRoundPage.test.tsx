@@ -2,17 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminServiceDto, RoundDto } from '@bulk/shared';
+import type { AdminServiceAsk, AdminServiceDto, RoundDto } from '@bulk/shared';
 import { ApiError } from '../../lib/api';
 import { society } from './admin.fixtures';
-import { createRound, fetchDashboard, fetchServices, fetchSocieties } from './admin.api';
-import { dashboard } from './admin.fixtures';
+import { createRound, fetchRoundAsk, fetchServices, fetchSocieties } from './admin.api';
 import { AdminNewRoundPage } from './AdminNewRoundPage';
 import { page } from '../../test/page';
 
 // Mock the whole API module so the hooks resolve against these fakes, never fetch.
 vi.mock('./admin.api', () => ({
   fetchDashboard: vi.fn(),
+  fetchRoundAsk: vi.fn(),
   fetchSocieties: vi.fn(),
   fetchServices: vi.fn(),
   fetchAdminRounds: vi.fn(),
@@ -34,6 +34,15 @@ vi.mock('./admin.api', () => ({
 const fetchSocietiesMock = vi.mocked(fetchSocieties);
 const fetchServicesMock = vi.mocked(fetchServices);
 const createRoundMock = vi.mocked(createRound);
+const fetchRoundAskMock = vi.mocked(fetchRoundAsk);
+
+const threeAsked: AdminServiceAsk = {
+  society: { id: 'soc_1', name: 'Green Park' },
+  service: { id: 'svc_1', name: 'AC Servicing', slug: 'ac-servicing' },
+  askCount: 3,
+  since: '2026-11-20T09:00:00.000Z',
+  latest: '2026-11-21T09:00:00.000Z',
+};
 
 const service: AdminServiceDto = {
   id: 'svc_1',
@@ -46,6 +55,8 @@ const service: AdminServiceDto = {
   unitLabelPlural: 'AC units',
   unitDescription: null,
   active: true,
+  basic: false,
+  societiesWithout: 0,
   createdAt: '2026-09-16T10:00:00.000Z',
   updatedAt: '2026-09-16T10:00:00.000Z',
   offerings: [],
@@ -104,6 +115,7 @@ async function fillForm(tiers: Array<[string, string]>) {
 describe('AdminNewRoundPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    fetchRoundAskMock.mockResolvedValue(null);
     fetchSocietiesMock.mockResolvedValue(page([society]));
     fetchServicesMock.mockResolvedValue(page([
       service,
@@ -119,20 +131,51 @@ describe('AdminNewRoundPage', () => {
   });
 
   it('opened from a request, says who is asking (BUG-029)', async () => {
-    vi.mocked(fetchDashboard).mockResolvedValue({
-      ...dashboard,
-      asks: [
-        {
-          society: { id: 'soc_1', name: 'Green Park' },
-          service: { id: 'svc_1', name: 'AC Servicing', slug: 'ac-servicing' },
-          askCount: 3,
-          since: '2026-11-20T09:00:00.000Z',
-          latest: '2026-11-21T09:00:00.000Z',
-        },
-      ],
-    });
+    fetchRoundAskMock.mockResolvedValue(threeAsked);
     renderPage('/admin/rounds/new?society=soc_1&service=svc_1');
     expect(await screen.findByTestId('ask-context')).toHaveTextContent('3 residents of Green Park asked for AC Servicing');
+    expect(screen.getByTestId('ask-context')).toHaveTextContent(/\)\. They’ll all be told/);
+    // FEAT-050 AC4: they are added, so the round does not start at zero.
+    expect(screen.getByTestId('ask-context')).toHaveTextContent('They’ll all be told and added with 1 AC unit each, so the group buy starts at 3 AC units.');
+  });
+
+  it('choosing the pair by hand says it too, and only for the pair that was asked for (V2 P2)', async () => {
+    const painting = { ...service, id: 'svc_2', name: 'Painting', slug: 'painting' };
+    fetchServicesMock.mockResolvedValue(page([service, painting]));
+    fetchRoundAskMock.mockImplementation(async (_societyId, serviceId) => (serviceId === 'svc_1' ? threeAsked : null));
+    renderPage();
+    await screen.findByRole('option', { name: /Green Park/ });
+    fireEvent.change(screen.getByLabelText('Society'), { target: { value: 'soc_1' } });
+    expect(fetchRoundAskMock).not.toHaveBeenCalled(); // half a pair is no question
+    fireEvent.change(screen.getByLabelText('Service'), { target: { value: 'svc_1' } });
+    expect(await screen.findByTestId('ask-context')).toHaveTextContent('so the group buy starts at 3 AC units.');
+    expect(fetchRoundAskMock).toHaveBeenLastCalledWith('soc_1', 'svc_1');
+
+    fireEvent.change(screen.getByLabelText('Service'), { target: { value: 'svc_2' } });
+    // It says it is looking; only once the answer is on screen does "nothing shown" mean nobody asked.
+    expect(screen.getByTestId('ask-checking')).toHaveTextContent('Checking who asked for this…');
+    await waitFor(() => expect(screen.queryByTestId('ask-checking')).not.toBeInTheDocument());
+    expect(fetchRoundAskMock).toHaveBeenLastCalledWith('soc_1', 'svc_2');
+    expect(screen.queryByTestId('ask-context')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ask-unknown')).not.toBeInTheDocument();
+  });
+
+  it('one asker is one resident, with no “all” or “each”', async () => {
+    fetchRoundAskMock.mockResolvedValue({ ...threeAsked, askCount: 1 });
+    renderPage('/admin/rounds/new?society=soc_1&service=svc_1');
+    const line = await screen.findByTestId('ask-context');
+    expect(line).toHaveTextContent('1 resident of Green Park asked for AC Servicing');
+    expect(line).toHaveTextContent('They’ll be told and added with 1 AC unit, so the group buy starts at 1 AC unit.');
+  });
+
+  it('when it cannot check who asked, it says so and that they are still added (V2 P2)', async () => {
+    fetchRoundAskMock.mockRejectedValue(new Error('down'));
+    renderPage('/admin/rounds/new?society=soc_1&service=svc_1');
+    expect(await screen.findByTestId('ask-unknown')).toHaveTextContent(
+      'We couldn’t check who asked for this. Anyone who did will still be told and added with 1 AC unit.',
+    );
+    expect(screen.queryByTestId('ask-context')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open round' })).toBeEnabled();
   });
 
   it('offers only active services', async () => {

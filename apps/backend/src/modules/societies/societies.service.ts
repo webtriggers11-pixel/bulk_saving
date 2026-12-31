@@ -5,6 +5,7 @@ import { pageArgs, pageOf } from '../../common/pagination';
 import { activeFrom, containsInsensitive, searchTerm } from '../../common/list-filters';
 import { ErrorCode } from '../../common/error-codes';
 import { PrismaService } from '../../prisma/prisma.service';
+import { BASIC_TX_OPTIONS, startWithBasics } from '../catalog/basic-services';
 import { generateInviteCode } from './invite-code';
 
 /** How many times a generated invite code may clash before we give up (31^8 codes: never, in practice). */
@@ -65,24 +66,33 @@ export class SocietiesService {
     return toDetail(row);
   }
 
-  /** Create a society with a server-generated invite code (retried on the rare clash). */
+  /**
+   * Create a society with a server-generated invite code (retried on the rare clash), offered
+   * every basic service from the start, in the same transaction (FEAT-051, ADR-0061).
+   */
   create(body: CreateSocietyBody): Promise<AdminSocietyDetailDto> {
     return this.withFreshCode(async (inviteCode) =>
       toDetail(
-        await this.prisma.society.create({
-          data: {
-            name: body.name,
-            city: body.city,
-            addressLine1: body.addressLine1,
-            addressLine2: body.addressLine2 ?? null,
-            landmark: body.landmark ?? null,
-            state: body.state,
-            pincode: body.pincode,
-            contactPhone: body.contactPhone ?? null,
-            inviteCode,
-          },
-          include: WITH_COUNTS,
-        }),
+        await this.prisma.$transaction(
+          (tx) =>
+            startWithBasics(tx, () =>
+              tx.society.create({
+                data: {
+                  name: body.name,
+                  city: body.city,
+                  addressLine1: body.addressLine1,
+                  addressLine2: body.addressLine2 ?? null,
+                  landmark: body.landmark ?? null,
+                  state: body.state,
+                  pincode: body.pincode,
+                  contactPhone: body.contactPhone ?? null,
+                  inviteCode,
+                },
+                include: WITH_COUNTS,
+              }),
+            ),
+          BASIC_TX_OPTIONS,
+        ),
       ),
     );
   }

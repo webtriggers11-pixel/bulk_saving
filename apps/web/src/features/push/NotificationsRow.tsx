@@ -5,8 +5,8 @@ import { usePush } from './usePush';
 
 /** What the row says under "Notifications", for each state this device can be in. */
 const LINE: Record<PushState, string> = {
-  on: 'On for this phone — round updates arrive as they happen.',
-  off: 'Get a ping when a round you joined moves.',
+  on: 'On for this phone. At night, only what can’t wait until morning.',
+  off: 'Get a ping when a group buy opens, or one you joined moves.',
   denied: 'Blocked in your browser settings for this site.',
   unsupported: 'Add the app to your Home Screen to get notifications.',
   unavailable: 'Not available yet.',

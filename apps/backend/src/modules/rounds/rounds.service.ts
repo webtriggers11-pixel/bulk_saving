@@ -12,7 +12,7 @@ import { pageArgs, pageOf } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VendorsService } from '../vendors/vendors.service';
 import { toRatingDto } from './ratings.mapper';
-import { RoundNotificationsService } from './round-notifications.service';
+import { type AskedRound, RoundNotificationsService } from './round-notifications.service';
 import { buildAdminParticipant } from './rounds-admin.mapper';
 import { buildRoundDto, type RoundWithView } from './rounds.mapper';
 import { isLegalTransition } from './rounds.transitions';
@@ -45,6 +45,9 @@ type TransitionData = Pick<
   Prisma.RoundUncheckedUpdateInput,
   'vendorId' | 'finalPrice' | 'assignedAt' | 'deliveredAt' | 'cancelReason' | 'cancelledAt' | 'deadline' | 'reopenCount'
 >;
+
+/** FEAT-050 (ADR-0060): what a resident who asked for a service is in with when its round opens. */
+export const ASKER_UNITS = 1;
 
 /** Statuses in which a participant's payment may be recorded (a vendor has been assigned). */
 const PAYMENT_STATUSES: readonly RoundStatus[] = [
@@ -575,7 +578,8 @@ export class RoundsService {
    * Reopen a CANCELLED round until `deadline` (FEAT-039, ADR-0048). Guarded: only a round that
    * never had a vendor and has no collected payment. Clears the cancel reason and bumps
    * `reopenCount` (the dedupe cycle). Pledges are kept and their owners are told it is open again;
-   * anyone who asked for the service meanwhile hears too. `schedule` runs INSIDE the transaction
+   * anyone who asked for the service meanwhile hears too, and so does the rest of the society.
+   * `schedule` runs INSIDE the transaction
    * (as create does), so a queue failure rolls the reopen back. Another OPEN round for the pair →
    * the partial unique index throws P2002 (the caller maps it to 409).
    */
@@ -598,12 +602,64 @@ export class RoundsService {
         return { deadline, cancelReason: null, cancelledAt: null, reopenCount: { increment: 1 } };
       });
       await schedule(deadline);
+      await this.roundNotifications.withdrawOutdated(tx, roundId);
       const reopened = await this.roundNotifications.stageForParticipants(tx, roundId, NotificationType.ROUND_REOPENED);
-      const round = await tx.round.findUniqueOrThrow({ where: { id: roundId }, include: { service: true, participants: { select: { residentId: true } } } });
-      // V2 r3 P3-2: a pledger who also asked already got "open again"; their ask is answered, not re-sent.
-      const asked = await this.roundNotifications.stageAskOpened(tx, round, round.participants.map((p) => p.residentId));
-      return { result, staged: [...reopened, ...asked] };
+      const round = await tx.round.findUniqueOrThrow({ where: { id: roundId }, include: { service: true } });
+      // After ROUND_REOPENED is staged: a resident seated here hears "you asked", not "open again".
+      const asked = await this.seatAskers(tx, round);
+      // FEAT-052 (ADR-0062): and last, everyone who is not in the round hears that it is open.
+      const announced = await this.roundNotifications.stageOpened(tx, round);
+      return {
+        result: asked.seated > 0 ? await this.viewIn(tx, roundId, viewerResidentId) : result,
+        staged: [...reopened, ...asked.staged, ...announced],
+      };
     });
+  }
+
+  /**
+   * FEAT-050 (ADR-0060): asking for a service is the first pledge. Everyone waiting on this service
+   * in this society joins the round that opened with {@link ASKER_UNITS}, `unitsCount` moves with
+   * them, and their asks are cleared. Runs inside the transaction that creates or reopens the round,
+   * so a failed open seats nobody and keeps the asks.
+   *
+   * Not seated: a switched-off account, one no longer in this society, and (on reopen) a resident
+   * whose pledge already stands. Their asks are cleared too: this round answers them.
+   */
+  async seatAskers(tx: Tx, round: AskedRound): Promise<{ seated: number; staged: string[] }> {
+    // Locked first, so a resident taking the ask back at this moment either did so before (and is
+    // not seated) or waits and finds the ask answered. Never seated on a withdrawn ask.
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "ServiceAsk" WHERE "societyId" = ${round.societyId} AND "serviceId" = ${round.serviceId} FOR UPDATE`;
+    // Only the locked ones: an ask made after the lock can still be taken back while this runs.
+    const asks = await tx.serviceAsk.findMany({
+      where: { id: { in: locked.map(({ id }) => id) } },
+      select: { id: true, residentId: true, resident: { select: { active: true, societyId: true } } },
+    });
+    if (asks.length === 0) return { seated: 0, staged: [] };
+    const pledged = await tx.roundParticipant.findMany({
+      where: { roundId: round.id, residentId: { in: asks.map((ask) => ask.residentId) } },
+      select: { residentId: true },
+    });
+    const alreadyIn = new Set(pledged.map((p) => p.residentId));
+    const newcomers = asks
+      .filter(({ residentId, resident }) => resident.active && resident.societyId === round.societyId && !alreadyIn.has(residentId))
+      .map(({ residentId }) => residentId);
+    if (newcomers.length > 0) {
+      await tx.roundParticipant.createMany({
+        data: newcomers.map((residentId) => ({ roundId: round.id, residentId, units: ASKER_UNITS })),
+      });
+      await tx.round.update({ where: { id: round.id }, data: { unitsCount: { increment: newcomers.length * ASKER_UNITS } } });
+    }
+    const staged = await this.roundNotifications.stageAskOpened(tx, round, newcomers, ASKER_UNITS);
+    // Exactly the asks read above, not "every ask for this service": one committed after the read
+    // would otherwise vanish unanswered (FEAT-022 V2 P2-2).
+    await tx.serviceAsk.deleteMany({ where: { id: { in: asks.map((ask) => ask.id) } } });
+    return { seated: newcomers.length, staged };
+  }
+
+  /** The round as this caller sees it, read inside the transaction that just changed it. */
+  async viewIn(tx: Tx, roundId: string, viewerResidentId: string): Promise<RoundDto> {
+    const round = await tx.round.findUniqueOrThrow({ where: { id: roundId }, include: this.viewInclude(viewerResidentId) });
+    return buildRoundDto(round as RoundWithView);
   }
 
   /**

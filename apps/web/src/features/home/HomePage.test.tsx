@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeResponse, Role } from '@bulk/shared';
 import { fetchMe } from '../auth/auth.api';
+import { fetchUnreadCount } from '../notifications/notifications.api';
 import { fetchRounds } from '../rounds/rounds.api';
 import { useAuthStore } from '../auth/auth.store';
 import { HomePage } from './HomePage';
@@ -24,6 +25,14 @@ vi.mock('../rounds/rounds.api', () => ({
   joinRound: vi.fn(),
   updatePledge: vi.fn(),
   leaveRound: vi.fn(),
+}));
+// FEAT-052: the bell in the header asks for its count.
+vi.mock('../notifications/notifications.api', () => ({
+  fetchNotifications: vi.fn(),
+  fetchUnreadCount: vi.fn(async () => ({ unread: 0 })),
+  markRead: vi.fn(),
+  fetchPreferences: vi.fn(),
+  updatePreferences: vi.fn(),
 }));
 const fetchMeMock = vi.mocked(fetchMe);
 const fetchRoundsMock = vi.mocked(fetchRounds);
@@ -57,7 +66,10 @@ function renderAs(role: Role) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <HomePage />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/notifications" element={<p>The list</p>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -90,5 +102,18 @@ describe('HomePage admin link', () => {
     // Document order: the lead card comes before the tiles.
     expect(lead.compareDocumentPosition(society) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Browse services' })).toBeInTheDocument();
+  });
+
+  it('has the bell in its header, beside the controls it already had (FEAT-052)', async () => {
+    vi.mocked(fetchUnreadCount).mockResolvedValueOnce({ unread: 3 });
+    renderAs('RESIDENT');
+    const bell = await screen.findByRole('button', { name: 'Notifications, 3 unread' });
+    const header = screen.getByRole('heading', { name: 'Bulk Saving' }).closest('header');
+    expect(header).toContainElement(bell);
+    expect(header).toContainElement(screen.getByRole('button', { name: 'Log out' }));
+    expect(header).toContainElement(screen.getByRole('button', { name: /^Switch to (dark|light) mode$/ }));
+
+    fireEvent.click(bell);
+    expect(screen.getByText('The list')).toBeInTheDocument();
   });
 });

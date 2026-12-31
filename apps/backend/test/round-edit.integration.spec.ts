@@ -6,6 +6,7 @@ import type { Resident, Service, Society } from '@prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { ErrorCode } from '../src/common/error-codes';
+import { closingSoonAt } from '../src/modules/rounds/reminder-slot.rules';
 import { ROUND_CLOSING_QUEUE } from '../src/modules/rounds/round-closing.scheduler';
 import { ROUND_REMINDER_QUEUE, reminderJobId } from '../src/modules/rounds/round-reminder.scheduler';
 import { RoundsService } from '../src/modules/rounds/rounds.service';
@@ -104,10 +105,10 @@ describe('Edit an open round (integration, needs DB + Redis)', () => {
     expect(close).toBeTruthy();
     expect(remind).toBeTruthy();
     // Each job was moved in place (changeDelay): it fires near its new time (close at the deadline,
-    // the reminder 24 h before), measured from when the edit was made.
+    // the reminder at 10:00 IST the day before, ADR-0062), measured from when the edit was made.
     expect(await close!.getState()).toBe('delayed');
     expect(Math.abs(before + close!.delay - new Date(newDeadline).getTime())).toBeLessThan(5_000);
-    expect(Math.abs(before + remind!.delay - (new Date(newDeadline).getTime() - 86_400_000))).toBeLessThan(5_000);
+    expect(Math.abs(before + remind!.delay - closingSoonAt(new Date(newDeadline)).getTime())).toBeLessThan(5_000);
   });
 
   it('the deadline job does nothing for a round that is not due yet (AC3, ADR-0047 §5)', async () => {
@@ -183,7 +184,7 @@ describe('Edit an open round (integration, needs DB + Redis)', () => {
     expect(after?.timestamp).toBe(before?.timestamp);
   });
 
-  it('pulling the deadline inside 24 h sends the reminder now instead of dropping it (V2 P2-2)', async () => {
+  it('pulling the deadline past its reminder time sends the reminder now instead of dropping it (V2 P2-2)', async () => {
     const id = await openRound(5);
     const soon = new Date(Date.now() + 6 * 3_600_000).toISOString();
     await asAdmin(http().patch(`/admin/rounds/${id}`)).send({ deadline: soon }).expect(200);

@@ -2347,3 +2347,24 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - Owner: "start all services only open on my laptop no other device", then "Make it the default". Triage: CHORE, P2 (dev infra and config; no user-facing feature).
 - Compose publishes Postgres/Redis on 127.0.0.1; the API listens on 127.0.0.1 unless LISTEN_HOST is set; the production image sets 0.0.0.0. Not keyed on NODE_ENV: the laptop runs production in real-SMS mode. ADR-0059 (High; judgment call). Phone-testing docs updated.
 - By: agent
+
+## 2026-12-31 — FEAT-050, FEAT-051, FEAT-052 — opened; specs and plans written
+- Owner asked for all three. Triage: three FEATs, P1. No code before the plans are approved. FEAT-051 and FEAT-052 need additive migrations. Timing research is in the FEAT-052 plan.
+- By: agent
+
+## 2026-12-31 — FEAT-050 — V1 on its own, before the other two landed
+- The FEAT-050 changes were replayed on fe1cd1d in a separate checkout, with stand-ins for the two `AdminServiceDto` fields that belong to FEAT-051. `scripts/verify.sh` EXIT 0.
+- FEAT-051 and FEAT-052 are being written at the same time by separate agents (owner asked for that). All three get one V1 together, then V2 and V3 on the commit.
+- By: agent
+
+## 2026-12-31 — FEAT-050, FEAT-051, FEAT-052 — V1 together: RED, then V2 reading: changes requested
+- V1 (`scripts/verify.sh`, separate checkout, 14:54): EXIT 1. Backend 852 of 854 passed. The two failures were the first push assertion in `round-announcements` and in `reminder-slots`: the specs waited a fixed 300 ms for the push queue. They now wait for the push jobs themselves.
+- V2 by two independent reviewers (backend; basic services and web). No P1. P2, all fixed: "you're in" delivered at 10:00 to someone who left at night; two announcements after a cancel and reopen in one night; the boot check stopped at 500 waiting rows; a message that arrived while the list was opening was marked read unseen; the New round page could miss people who would be added, and that page's new text was hardly tested; "nothing at night" copy without its exceptions.
+- P3 fixed as well: switched-off accounts and societies, only locked asks are seated, reminder push lifetime, jobs queued in batches, "that group buy has closed" shown for a round newer than the cached list, admin copy, registry ADR columns.
+- Left as they are and written in ADR-0060 and ADR-0062: an ask made while the round is opening, reminders for rounds that close on days in a row, no SMS behind announcements.
+- By: agent
+
+## 2026-12-31 — FEAT-050, FEAT-051, FEAT-052 — V1 green on the fixed tree; V2 reading done
+- V1 (15:21:03–15:36:55): both halves EXIT 0. `scripts/verify.sh` ran in two checkouts, each with its own Postgres and Redis, with `--shard=1/2` and `--shard=2/2` added to the test step; no spec file ran twice. Together: site 71, backend 881 (71 suites), web 923 (97 files). Not faster than one whole run, so V2 and V3 are whole runs.
+- V2 second reading: web and basic services APPROVED. Backend: no P1 or P2 left, approval waits for the reviewer's own gate. P3s taken: a message withdrawn while its send job is starting is not sent; the New round page says it is checking, and promises nothing where no round can be opened; four specs made strict enough to fail without their fix.
+- By: agent

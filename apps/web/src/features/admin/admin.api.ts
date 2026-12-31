@@ -4,6 +4,7 @@ import type {
   AdminRoundParticipantDto,
   AdminRoundsQuery,
   AdminRoundSummaryDto,
+  AdminServiceAsk,
   AdminServiceDto,
   AdminServicesQuery,
   AdminSocietyDetailDto,
@@ -48,6 +49,11 @@ import { toQueryString } from '../../lib/filters';
 /** GET /admin/dashboard — status counts, payment totals, asks (FEAT-044: demand is paged separately). */
 export function fetchDashboard(): Promise<AdminDashboardDto> {
   return apiRequest<AdminDashboardDto>('/admin/dashboard');
+}
+
+/** GET /admin/rounds/asks — who opening a round for this pair would add; null when nobody asked (FEAT-050). */
+export function fetchRoundAsk(societyId: string, serviceId: string): Promise<AdminServiceAsk | null> {
+  return apiRequest<AdminServiceAsk | null>(`/admin/rounds/asks${toQueryString({ societyId, serviceId })}`);
 }
 
 /** GET /admin/societies — a page of societies by name, searchable (FEAT-044). */

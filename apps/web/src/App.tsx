@@ -17,6 +17,7 @@ import { OnboardingPage } from './features/auth/OnboardingPage';
 import { AnonymousRoute, ProtectedRoute } from './features/auth/ProtectedRoute';
 import { ServicesPage } from './features/catalog/ServicesPage';
 import { HomePage } from './features/home/HomePage';
+import { NotificationsPage } from './features/notifications/NotificationsPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { MyRequestsPage } from './features/requests/MyRequestsPage';
 import { RoundsPage } from './features/rounds/RoundsPage';
@@ -76,6 +77,16 @@ export default function App() {
           <ProtectedRoute>
             <AppShell>
               <MyRequestsPage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute>
+            <AppShell>
+              <NotificationsPage />
             </AppShell>
           </ProtectedRoute>
         }

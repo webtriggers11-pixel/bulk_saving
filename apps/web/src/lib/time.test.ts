@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timeAgo } from './adminFormat';
+import { timeAgo } from './time';
 
 describe('timeAgo (BUG-029)', () => {
   const now = new Date('2026-11-22T12:00:00.000Z').getTime();

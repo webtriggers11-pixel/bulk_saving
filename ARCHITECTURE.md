@@ -169,10 +169,16 @@ then dispatched after it commits:
 - **`notifications` queue** — ONE job per recipient (`jobId` = row id), 5 attempts
   with exponential backoff. Per-recipient, so one resident's provider failure can
   never re-send to everyone else.
-- **`round-reminder` queue** — one delayed job per round at `deadline − 24h`
+- **`round-reminder` queue** — one delayed job per round at 10:00 IST on the day before the
+  deadline, for residents who joined (ADR-0062)
   (`jobId` = `reminder-<roundId>`; BullMQ rejects `:` in a custom id). It fans out
   at FIRE time to the participants that exist then, and no-ops unless the round is
   still OPEN.
+- **`reminder-slots` queue** — one repeating job at 10:00, 13:00 and 19:00 IST that reminds
+  residents who have NOT joined, at most one message each per run (ADR-0062).
+- **Quiet hours** — nothing is delivered from 21:00 to 10:00 IST, except the answer to a
+  resident's own join and messages about a round that closes before morning. Rows are staged at
+  once, so the in-app list has them; only push and SMS wait (`notification-delivery.ts`).
 - **`NotificationDispatchProcessor` is the only lifecycle caller of `send()`**; the
   OTP path stays synchronous and is never persisted (an OTP row would be a stored
   credential).

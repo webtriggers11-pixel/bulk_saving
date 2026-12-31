@@ -1,6 +1,7 @@
 # ADR-0033: Residents ask for services; an opened round answers the askers
 
 **Status:** Accepted · **Date:** 2026-10-19 · **Deciders:** Vivek ("yes do it"), agent · **Work item:** FEAT-022
+· **Amended by:** ADR-0060 (askers are added to the round, not only told)
 · **Builds on:** ADR-0010 (admin-opened rounds), ADR-0013 (outbox), ADR-0032 (push), ADR-0003 (tenancy)
 
 ## Confidence

@@ -11,11 +11,12 @@ import {
   OFFLINE_WAITING_LABEL,
   queryStalled,
 } from '../../lib/offline';
-import { unitLabelFor, unitLabelPluralFor } from '../../lib/units';
+import { formatUnits, unitLabelFor, unitLabelPluralFor } from '../../lib/units';
 import { AdminLayout } from './AdminLayout';
 import { parseTiers, TierFields, useTierRows } from './RoundTierFields';
-import { errorMessage, timeAgo } from './adminFormat';
-import { useAdminDashboard, useAllServices, useAdminSocieties, useCreateRound } from './useAdmin';
+import { errorMessage } from './adminFormat';
+import { timeAgo } from '../../lib/time';
+import { useAllServices, useAdminSocieties, useCreateRound, useRoundAsk } from './useAdmin';
 import { SOCIETY_PICKER_PAGE, SocietySelect } from './SocietySelect';
 
 /**
@@ -43,12 +44,12 @@ export function AdminNewRoundPage() {
   // says "threshold (rooms)" rather than "threshold (units)". Falls back to unit/units
   // before a service is chosen.
   const selectedService = activeServices.find((service) => service.id === serviceId);
-  // BUG-029: opened from a request, say who is asking — the dashboard query is usually cached.
-  const fromAsk = searchParams.has('society') && searchParams.has('service');
-  const dashboard = useAdminDashboard({ enabled: fromAsk });
-  const ask = dashboard.data?.asks.find((a) => a.society.id === societyId && a.service.id === serviceId);
+  // BUG-029, FEAT-050: once both are chosen, say who is asking and that they will be added.
+  const asks = useRoundAsk(societyId, serviceId);
+  const ask = asks.data;
   const selectedUnit = selectedService ? unitLabelFor(selectedService) : 'unit';
   const selectedUnitPlural = selectedService ? unitLabelPluralFor(selectedService) : 'units';
+  const units = { unitLabel: selectedUnit, unitLabelPlural: selectedUnitPlural };
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -103,8 +104,19 @@ export function AdminNewRoundPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" aria-label="New round" noValidate>
             {ask && (
               <p className="rounded-chip border border-paper/55 bg-amber-ink/15 px-3 py-2 text-meta font-bold text-ink" data-testid="ask-context">
-                {ask.askCount === 1 ? '1 resident' : `${ask.askCount} residents`} of {ask.society.name} asked for {ask.service.name} (latest {timeAgo(ask.latest)}).
-                Everyone who asked is told when you open it.
+                {ask.askCount === 1 ? '1 resident' : `${ask.askCount} residents`} of {ask.society.name} asked for {ask.service.name} (latest {timeAgo(ask.latest)}).{' '}
+                {ask.askCount === 1 ? 'They’ll be told and added' : 'They’ll all be told and added'} with {formatUnits(1, units)}
+                {ask.askCount === 1 ? '' : ' each'}, so the group buy starts at {formatUnits(ask.askCount, units)}.
+              </p>
+            )}
+            {asks.isLoading && (
+              <p className="text-meta text-ink-muted" data-testid="ask-checking">
+                Checking who asked for this…
+              </p>
+            )}
+            {!ask && queryStalled(asks) && (
+              <p className="rounded-chip border border-paper/55 bg-amber-ink/15 px-3 py-2 text-meta font-bold text-ink" data-testid="ask-unknown">
+                We couldn’t check who asked for this. Anyone who did will still be told and added with {formatUnits(1, units)}.
               </p>
             )}
             <Field label="Society" id="round-society">

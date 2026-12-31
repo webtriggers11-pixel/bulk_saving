@@ -14,6 +14,8 @@ export interface Paged<T> {
   isError: boolean;
   isPaused: boolean;
   isPlaceholderData: boolean;
+  /** False while what is on screen is only what an earlier visit left in the cache. */
+  isFetchedAfterMount: boolean;
   error: Error | null;
   refetch: () => Promise<unknown>;
   status: UseInfiniteQueryResult['status'];
@@ -62,6 +64,7 @@ export function usePagedQuery<T>({ queryKey, fetchPage, limit, refetchInterval, 
     isError: query.isError,
     isPaused: query.fetchStatus === 'paused',
     isPlaceholderData: query.isPlaceholderData,
+    isFetchedAfterMount: query.isFetchedAfterMount,
     error: query.error,
     refetch: () => query.refetch(),
     status: query.status,

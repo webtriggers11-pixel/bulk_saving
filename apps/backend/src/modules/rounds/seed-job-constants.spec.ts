@@ -6,8 +6,8 @@ import {
   ROUND_JOB_BACKOFF,
   ROUND_JOB_REMOVE_ON_FAIL,
 } from './round-closing.scheduler';
+import { closingSoonAt } from './reminder-slot.rules';
 import {
-  REMINDER_LEAD_MS,
   ROUND_REMINDER_ATTEMPTS,
   ROUND_REMINDER_JOB,
   ROUND_REMINDER_QUEUE,
@@ -29,11 +29,14 @@ describe('the demo seed’s job constants match the schedulers', () => {
     });
   });
 
-  it('reminder jobs: same queue, job name, attempts, lead time and job id', () => {
+  it('reminder jobs: same queue, job name, attempts, time and job id', () => {
     expect(SEED_JOBS.reminder.queue).toBe(ROUND_REMINDER_QUEUE);
     expect(SEED_JOBS.reminder.job).toBe(ROUND_REMINDER_JOB);
     expect(SEED_JOBS.reminder.attempts).toBe(ROUND_REMINDER_ATTEMPTS);
-    expect(SEED_JOBS.reminder.leadMs).toBe(REMINDER_LEAD_MS);
+    // Either side of IST midnight (18:30 UTC), where the two could disagree about the date.
+    for (const deadline of ['2027-01-08T18:29:59.999Z', '2027-01-08T18:30:00.000Z', '2027-03-01T09:00:00.000Z']) {
+      expect(SEED_JOBS.reminder.remindAt(new Date(deadline))).toEqual(closingSoonAt(new Date(deadline)));
+    }
     expect(SEED_JOBS.reminder.jobId('r1')).toBe(reminderJobId('r1'));
   });
 

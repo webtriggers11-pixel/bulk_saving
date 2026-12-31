@@ -595,7 +595,8 @@ function CancelledRound({ round }: { round: AdminRoundDetailDto }) {
       {round.canReopen ? (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" aria-label="Reopen round" noValidate>
           <p className="text-meta text-ink-muted">
-            Reopen it with a new deadline. {round.unitsCount > 0 ? `The ${round.participantsCount} resident(s) who pledged keep their pledge and are told it is open again.` : ''}
+            Reopen it with a new deadline. {round.unitsCount > 0 ? `The ${round.participantsCount} resident(s) who pledged keep their pledge and are told it is open again. ` : ''}
+            Anyone who has asked for this service since is added with 1 unit, and the rest of the society is told it is open.
           </p>
           <Field label="New deadline" id="reopen-deadline">
             {(props) => <Input {...props} type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />}

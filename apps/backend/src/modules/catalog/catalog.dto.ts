@@ -27,6 +27,9 @@ import {
   type UpsertOfferingBody,
 } from '@bulk/shared';
 
+/** Unlike `@IsOptional()`, lets a null reach the check and be refused with a 400. */
+const present = (_o: unknown, value: unknown) => value !== undefined;
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** `POST /admin/services` — create a master service. */
@@ -51,6 +54,11 @@ export class CreateServiceDto implements CreateServiceBody {
   @IsString()
   @Length(1, 2000)
   imageUrl?: string;
+
+  /** FEAT-051: offered in every society from the start. */
+  @ValidateIf(present)
+  @IsBoolean()
+  basic?: boolean;
 
   // FEAT-010 (ADR-0019): what one unit of this service IS. Optional — omitting them
   // yields the column defaults (unit/units), i.e. the pre-FEAT-010 wording. Trimmed
@@ -106,6 +114,11 @@ export class UpdateServiceDto implements UpdateServiceBody {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  /** FEAT-051: true offers it in every society with no row for it; false changes no society. */
+  @ValidateIf(present)
+  @IsBoolean()
+  basic?: boolean;
 
   // FEAT-010 unit fields. Same rules as create; `unitDescription` is nullable here
   // so an admin can clear a scope sentence that no longer applies.

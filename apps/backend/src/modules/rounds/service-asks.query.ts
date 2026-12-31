@@ -12,8 +12,8 @@ export interface WaitingAskGroup {
 
 /**
  * The asks an admin can act on (FEAT-022, ADR-0033; BUG-029). A pair counts when it has no
- * open round and the society still offers an active service (otherwise "Open a round" would
- * 400). Newest first by the latest ask: this is a to-do list, and a brand-new request must
+ * open round, and the society is active and still offers an active service (otherwise "Open a
+ * round" would 400). Newest first by the latest ask: this is a to-do list, and a brand-new request must
  * not sort under weeks-old ones (BUG-029).
  *
  * Reads the 100 most recently asked pairs. If more than that many are waiting, older pairs
@@ -22,6 +22,8 @@ export interface WaitingAskGroup {
 export async function waitingAskGroups(prisma: PrismaService): Promise<WaitingAskGroup[]> {
   const ranked = await prisma.serviceAsk.groupBy({
     by: ['societyId', 'serviceId'],
+    // FEAT-050: a switched-off account is not added when the round opens, so it is not counted here.
+    where: { resident: { active: true, society: { active: true } } },
     _count: { _all: true },
     _min: { createdAt: true },
     _max: { createdAt: true },
@@ -46,4 +48,23 @@ export async function waitingAskGroups(prisma: PrismaService): Promise<WaitingAs
       const latest = g._max.createdAt ?? new Date();
       return { societyId: g.societyId, serviceId: g.serviceId, askCount: g._count._all, since: g._min.createdAt ?? latest, latest };
     });
+}
+
+/**
+ * Who opening a round for one pair would add (FEAT-050 AC4): the same people `seatAskers` takes.
+ * Unlike the to-do list above it has no cap, so the New round page never misses them. Null = nobody.
+ */
+export async function asksWaitingFor(
+  prisma: PrismaService,
+  societyId: string,
+  serviceId: string,
+): Promise<Omit<WaitingAskGroup, 'societyId' | 'serviceId'> | null> {
+  const { _count, _min, _max } = await prisma.serviceAsk.aggregate({
+    where: { societyId, serviceId, resident: { active: true, societyId } },
+    _count: { _all: true },
+    _min: { createdAt: true },
+    _max: { createdAt: true },
+  });
+  if (!_min.createdAt || !_max.createdAt) return null;
+  return { askCount: _count._all, since: _min.createdAt, latest: _max.createdAt };
 }

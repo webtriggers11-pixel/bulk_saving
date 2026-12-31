@@ -3,6 +3,7 @@ import type {
   AdminRoundDetailDto,
   AdminRoundParticipantDto,
   AdminRoundSummaryDto,
+  AdminServiceAsk,
   Page,
   RoundDto,
 } from '@bulk/shared';
@@ -11,7 +12,16 @@ import { AccessTokenGuard } from '../auth/access-token.guard';
 import { CurrentAuth, type AuthContext } from '../auth/auth-context';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { AdminRoundsQueryDto, AssignRoundDto, CancelRoundDto, CreateRoundDto, ReopenRoundDto, SetPaymentDto, UpdateRoundDto } from './rounds.dto';
+import {
+  AdminRoundsQueryDto,
+  AssignRoundDto,
+  CancelRoundDto,
+  CreateRoundDto,
+  ReopenRoundDto,
+  RoundAskQueryDto,
+  SetPaymentDto,
+  UpdateRoundDto,
+} from './rounds.dto';
 import { RoundsAdminService } from './rounds-admin.service';
 import { PageQueryDto } from '../../common/pagination';
 
@@ -40,6 +50,12 @@ export class RoundsAdminController {
   @Get()
   list(@Query() query: AdminRoundsQueryDto): Promise<Page<AdminRoundSummaryDto>> {
     return this.admin.listRounds(query);
+  }
+
+  /** FEAT-050 AC4: who asked for one service in one society, for the New round page. Before `:id`, or it would match that. */
+  @Get('asks')
+  ask(@Query() query: RoundAskQueryDto): Promise<AdminServiceAsk | null> {
+    return this.admin.getAsk(query.societyId, query.serviceId);
   }
 
   @Get(':id')

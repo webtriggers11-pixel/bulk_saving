@@ -10,7 +10,7 @@ export interface RoundReminderJobResult {
 }
 
 /**
- * The pre-deadline nudge (FEAT-006, ADR-0013). When a round's delayed reminder
+ * The participants' pre-deadline nudge (FEAT-006, ADR-0013). When a round's delayed reminder
  * fires, it delegates to {@link RoundsService.remindClosingSoon}, which fans out
  * to the participants that exist AT THAT MOMENT — not the ones that existed when
  * the job was scheduled — and no-ops unless the round is still OPEN.
