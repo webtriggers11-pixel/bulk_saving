@@ -57,6 +57,7 @@ const service: AdminServiceDto = {
   active: true,
   basic: false,
   societiesWithout: 0,
+  repeatMonths: null,
   createdAt: '2026-09-16T10:00:00.000Z',
   updatedAt: '2026-09-16T10:00:00.000Z',
   offerings: [],

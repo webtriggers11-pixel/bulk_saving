@@ -52,6 +52,7 @@ const ALL_INPUTS: TemplateInput[] = [
   { type: NotificationType.ROUND_REOPENED, round, units: 2 },
   { type: NotificationType.ROUND_OPENED, round, bestPrice: 700 },
   { type: NotificationType.ROUND_REMINDER, rounds: [round] },
+  { type: NotificationType.SERVICE_DUE, serviceName: round.serviceName, lastDoneAt: DEADLINE },
 ];
 
 describe('formatDeadline', () => {
@@ -222,6 +223,13 @@ describe('renderNotification — per type', () => {
     expect(three).toContain("3 group buys you haven't joined: Painting, AC servicing and Deep cleaning.");
   });
 
+  it('SERVICE_DUE names the service and the Indian date it was last done (FEAT-054)', () => {
+    const lastDoneAt = new Date('2026-06-30T19:00:00.000Z'); // 00:30 on 1 July in India
+    expect(renderNotification({ type: NotificationType.SERVICE_DUE, serviceName: 'AC Servicing', lastDoneAt })).toBe(
+      'BulkSaving: AC Servicing is due again. You last had it done on 1 Jul 2026. Open the app to get it done with your neighbours.',
+    );
+  });
+
   it('ROUND_CANCELLED reports the cancellation and that nothing is owed', () => {
     const body = renderNotification(ALL_INPUTS[6]);
     expect(body).toContain('cancelled');
@@ -339,7 +347,9 @@ describe('renderNotification — rules that hold for every type', () => {
       const body = renderNotification(
         (input.type === NotificationType.ROUND_REMINDER
           ? { ...input, rounds: [longRound, longRound] }
-          : { ...input, round: longRound }) as TemplateInput,
+          : input.type === NotificationType.SERVICE_DUE
+            ? { ...input, serviceName: longRound.serviceName }
+            : { ...input, round: longRound }) as TemplateInput,
       );
       expect(body.length).toBeLessThanOrEqual(MAX_SMS_LENGTH);
     }

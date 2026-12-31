@@ -1,5 +1,5 @@
 import { NotificationType, RoundStatus } from '@prisma/client';
-import { type DeliveryRound, holdUntil, quietUntil, releasedAt, whyNotDelivered } from './notification-delivery';
+import { type DeliveryRound, holdUntil, NEVER_BY_SMS, quietUntil, releasedAt, whyNotDelivered } from './notification-delivery';
 
 /** An instant given in Indian time. */
 const ist = (local: string): Date => new Date(`${local}+05:30`);
@@ -111,7 +111,22 @@ describe('whyNotDelivered', () => {
     const stopped = Object.values(NotificationType).filter(
       (type) => type !== NotificationType.ROUND_CANCELLED && whyNotDelivered(message(type, { wantsReminders: false }), NOON) !== null,
     );
-    expect(stopped.sort()).toEqual([NotificationType.ROUND_OPENED, NotificationType.ROUND_REMINDER].sort());
+    expect(stopped.sort()).toEqual(
+      [NotificationType.ROUND_OPENED, NotificationType.ROUND_REMINDER, NotificationType.SERVICE_DUE].sort(),
+    );
+  });
+
+  it('"due again" is not about a round: as true hours later, not the next day, nor for an account switched off (FEAT-054)', () => {
+    const due = (over = {}) => message(NotificationType.SERVICE_DUE, { round: null, joined: false, ...over });
+    expect(whyNotDelivered(due(), new Date(NOON.getTime() + 6 * 60 * 60_000))).toBeNull();
+    expect(whyNotDelivered(due(), new Date(NOON.getTime() + 22 * 60 * 60_000))).toMatch(/too late/);
+    expect(whyNotDelivered(due({ active: false }), NOON)).toMatch(/switched off/);
+  });
+
+  it('only what nobody asked for is never sent by SMS', () => {
+    expect([...NEVER_BY_SMS].sort()).toEqual(
+      [NotificationType.ROUND_OPENED, NotificationType.ROUND_REMINDER, NotificationType.SERVICE_DUE].sort(),
+    );
   });
 
   it('nobody is invited to a round they have joined since', () => {

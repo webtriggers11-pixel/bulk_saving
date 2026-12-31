@@ -5,7 +5,8 @@ import { OFFLINE_QUEUED_TEXT } from '../../lib/offline';
 import { useNotificationPreferences, useSaveReminders } from './useNotifications';
 
 const TITLE = 'New group buys and reminders';
-const LINE = "Off: no alerts on your phone for group buys you haven't joined. New ones still show under the bell.";
+const LINE =
+  "Off: no alerts on your phone for group buys you haven't joined, or when a service is due again. New group buys still show under the bell.";
 
 /**
  * Profile → New group buys and reminders (FEAT-052 AC7). A setting of the PERSON, kept on the

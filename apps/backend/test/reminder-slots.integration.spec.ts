@@ -21,6 +21,7 @@ import {
 } from '../src/modules/rounds/reminder-slot.scheduler';
 import { ReminderSlotService } from '../src/modules/rounds/reminder-slot.service';
 import { RoundNotificationsService } from '../src/modules/rounds/round-notifications.service';
+import { ServiceDueReminderService } from '../src/modules/rounds/service-due-reminder.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   CapturingChannel,
@@ -289,11 +290,17 @@ describe('Reminders to residents who have not joined (FEAT-052)', () => {
   });
 
   it('the job fails when a society failed, so BullMQ retries it', async () => {
+    // Both mocked: a real run takes in every society in the shared database.
     const run = jest.spyOn(reminders, 'run').mockResolvedValue({ slot: null, reminded: 3, failedSocieties: 1 });
+    const due = jest.spyOn(app.get(ServiceDueReminderService), 'run').mockResolvedValue({ told: 2, failedSocieties: 0 });
     await expect(app.get(ReminderSlotProcessor).process()).rejects.toThrow(/failed for 1/);
+    expect(due).toHaveBeenCalledTimes(1); // the due messages do not wait for the retry
     run.mockResolvedValue({ slot: null, reminded: 3, failedSocieties: 0 });
-    await expect(app.get(ReminderSlotProcessor).process()).resolves.toMatchObject({ reminded: 3 });
+    await expect(app.get(ReminderSlotProcessor).process()).resolves.toMatchObject({ reminded: 3, dueAgain: { told: 2 } });
+    due.mockResolvedValue({ told: 0, failedSocieties: 2 });
+    await expect(app.get(ReminderSlotProcessor).process()).rejects.toThrow(/"due again" for 2/);
     run.mockRestore();
+    due.mockRestore();
   });
 
   it('registers one schedule however often it boots, and replaces an outdated one', async () => {

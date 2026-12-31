@@ -16,7 +16,8 @@ vi.mock('./notifications.api', () => ({
 const fetchPreferencesMock = vi.mocked(fetchPreferences);
 const updatePreferencesMock = vi.mocked(updatePreferences);
 
-const LINE = "Off: no alerts on your phone for group buys you haven't joined. New ones still show under the bell.";
+const LINE =
+  "Off: no alerts on your phone for group buys you haven't joined, or when a service is due again. New group buys still show under the bell.";
 
 function renderRow() {
   const client = new QueryClient({

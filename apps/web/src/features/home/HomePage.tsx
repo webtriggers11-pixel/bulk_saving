@@ -12,6 +12,7 @@ import { Card, CardEyebrow, CardTitle } from '../../components/ui/card';
 import { Monogram } from '../../components/ui/monogram';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { HomeSkeleton } from './HomeSkeleton';
+import { DueServices } from './DueServices';
 import { GroupBuysLead } from './GroupBuysLead';
 
 export function HomePage() {
@@ -76,6 +77,7 @@ export function HomePage() {
           </Card>
 
           <GroupBuysLead />
+          <DueServices />
 
           <Card padding="none" surface="tint" className="flex min-h-[168px] flex-col p-[18px]">
             {/* BUG-016: the two tiles share one shape — same icon box, an eyebrow each, content

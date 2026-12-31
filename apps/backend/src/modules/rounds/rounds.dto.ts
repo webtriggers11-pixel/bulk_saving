@@ -1,4 +1,5 @@
 import { Transform, Type } from 'class-transformer';
+import { IsCommissionBps } from '../../common/is-commission-bps';
 import { PageQueryDto } from '../../common/pagination';
 import {
   ArrayNotEmpty,
@@ -20,11 +21,13 @@ import {
 import type {
   AdminRoundsQuery,
   AssignRoundBody,
+  CommissionGroup,
   CreateRoundBody,
   JoinRoundBody,
   RateRoundBody,
   RoundTierDto,
   SetPaymentBody,
+  UpdateCommissionBody,
   UpdateRoundBody,
   CancelRoundBody,
   ReopenRoundBody,
@@ -181,6 +184,39 @@ export class AssignRoundDto implements AssignRoundBody {
   @Min(1)
   @Max(MAX_FINAL_PRICE)
   finalPrice!: number;
+
+  /** FEAT-056 (ADR-0066): left out = the vendor's usual commission; null = none for this job. */
+  @IsOptional()
+  @IsCommissionBps()
+  commissionBps?: number | null;
+}
+
+/** Upper bound on a settled commission (integer rupees): a sanity limit that fits the column. */
+export const MAX_COMMISSION_SETTLED = 1_000_000_000;
+
+/**
+ * `PATCH /admin/rounds/:id/commission` (FEAT-056): the rate, the settled amount, or both; at least
+ * one (checked in the service). Null clears. "Settled" is money received, so it is at least ₹1;
+ * null, not 0, means not settled.
+ */
+export class UpdateCommissionDto implements UpdateCommissionBody {
+  @IsOptional()
+  @IsCommissionBps()
+  bps?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_COMMISSION_SETTLED)
+  settled?: number | null;
+}
+
+const COMMISSION_GROUPS: readonly CommissionGroup[] = ['vendor', 'society'];
+
+/** `GET /admin/reports/commission/by/:group` (FEAT-056). */
+export class CommissionGroupParamDto {
+  @IsIn(COMMISSION_GROUPS, { message: `group must be one of: ${COMMISSION_GROUPS.join(', ')}.` })
+  group!: CommissionGroup;
 }
 
 /** `PUT /admin/rounds/:roundId/participants/:participantId/payment` (FEAT-005). */

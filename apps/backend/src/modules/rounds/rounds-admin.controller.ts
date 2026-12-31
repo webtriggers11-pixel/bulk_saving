@@ -20,6 +20,7 @@ import {
   ReopenRoundDto,
   RoundAskQueryDto,
   SetPaymentDto,
+  UpdateCommissionDto,
   UpdateRoundDto,
 } from './rounds.dto';
 import { RoundsAdminService } from './rounds-admin.service';
@@ -93,12 +94,18 @@ export class RoundsAdminController {
 
   @Post(':id/assign')
   assign(@Param('id') id: string, @Body() dto: AssignRoundDto): Promise<AdminRoundDetailDto> {
-    return this.admin.assign(id, dto.vendorId, dto.finalPrice);
+    return this.admin.assign(id, dto.vendorId, dto.finalPrice, dto.commissionBps);
   }
 
   @Post(':id/deliver')
   deliver(@Param('id') id: string): Promise<AdminRoundDetailDto> {
     return this.admin.deliver(id);
+  }
+
+  /** FEAT-056 (ADR-0066): the job's commission rate, the amount the vendor has settled, or both. */
+  @Patch(':id/commission')
+  setCommission(@Param('id') id: string, @Body() dto: UpdateCommissionDto): Promise<AdminRoundDetailDto> {
+    return this.admin.setCommission(id, dto);
   }
 
   @Put(':roundId/participants/:participantId/payment')

@@ -2381,3 +2381,21 @@ Entry format (newest at the BOTTOM, so git diffs are clean):
 - The web totals were also 923 passed in V1 and in the V2 reviewer's gate, on the same application code (9cbc369).
 - Closed on the owner's word. Committed locally, not pushed, not deployed.
 - By: agent
+
+## 2026-12-31 — FEAT-053, FEAT-054, FEAT-055, FEAT-056 — opened; specs and plans written, not approved
+- Owner picked four of the ideas offered (vendor rating before joining, "your service is due", free redo, commission tracking) and said "Write the plan". Triage: four FEATs, P1. No code, no migration.
+- Found while planning: a vendor is only chosen after a round closes, so FEAT-053 adds a planned vendor. Its name stays hidden until the booking (BRIEF risk R4).
+- Each needs one additive migration, to be approved with the plans.
+- By: agent
+
+## 2026-12-31 — FEAT-054, FEAT-056 — approved; build started. FEAT-053, FEAT-055 on hold
+- Owner: "build only - 2. Your service is due, 4. Commission tracking", in answer to the plans including their local-database changes. FEAT-053 and FEAT-055 stay planned, not approved.
+- By: agent
+
+## 2026-12-31 — FEAT-054, FEAT-056 — built (T1–T6); first full run failed on two test mistakes, fixed
+- FEAT-054 by this agent, FEAT-056 by a second agent, in the same tree with separate files. ADR-0064 and ADR-0066 written. Both migrations applied to the local database: 15 rounds, 7 vendors and 15 residents before and after.
+- Tried in a throwaway copy at 360 px: Home card (ask, join, asked, already done), admin interval field, "Due now" and its link, vendor, assign, settle and Reports. Amounts checked by hand (₹680 × 8 paid × 10% = ₹544). A resident token gets 403, and "commission" is in none of the resident responses read.
+- Found by trying it: "Already done" left an earlier ask standing, so the next group buy would have added them (fixed, with a spec). The web dev server kept an old bundle of `@bulk/shared`, so the commission field said "Enter 0 to NaN" and refused every number (fixed in `vite.config.ts`; production builds were never affected).
+- V1 at snapshot 21c2d4e (21:42–21:51): not green. Two cases in `service-due.integration.spec.ts` asked for limit=100 where the maximum is 50. Stopped at 29 of 75 backend suites to test the corrected code instead; the web tests had not run.
+- V2 reading (independent reviewer): no blocking defect, 8 small findings, all fixed: no due message after a reminder already sent that day or with news of a group buy opened overnight, one run at a time per society, not delivered on a later day, button names for screen readers, two texts, ARCHITECTURE.md.
+- By: agent

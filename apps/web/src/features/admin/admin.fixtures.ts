@@ -1,5 +1,6 @@
 import type {
   AdminDashboardDto,
+  AdminRoundCommission,
   AdminRoundDetailDto,
   AdminRoundParticipantDto,
   AdminSocietyDemand,
@@ -85,9 +86,21 @@ export function roundDetail(overrides: Partial<RoundDetailFixture> = {}): RoundD
       },
     ],
     ratings: { average: null, count: 0 },
+    commission: null,
     ...overrides,
   };
 }
+
+/** FEAT-056: 12.5% of ₹800 × 6 units; the 2 paid units are earned once the round is delivered. */
+export const assignedCommission: AdminRoundCommission = {
+  bps: 1250,
+  earned: 0,
+  expected: 600,
+  settled: null,
+  settledAt: null,
+  outstanding: 0,
+};
+export const deliveredCommission: AdminRoundCommission = { ...assignedCommission, earned: 200, expected: 400, outstanding: 200 };
 
 /** An ASSIGNED round with a vendor, final price, and one participant already paid. */
 export function assignedRoundDetail(): RoundDetailFixture {
@@ -99,6 +112,7 @@ export function assignedRoundDetail(): RoundDetailFixture {
     finalPrice: 800,
     assignedAt: '2026-09-25T09:00:00.000Z',
     payments: { participantsCount: 2, collectedCount: 1, collectedAmount: 1600, outstandingAmount: 3200 },
+    commission: assignedCommission,
     participants: [
       { ...base.participants[0], amountDue: 3200 },
       {
@@ -122,6 +136,7 @@ export const activeVendor: VendorDto = {
   updatedAt: '2026-09-17T10:00:00.000Z',
   averageRating: null,
   ratingCount: 0,
+  commissionBps: null,
 };
 
 export const inactiveVendor: VendorDto = {

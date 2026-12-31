@@ -19,6 +19,8 @@ import { errorMessage, formatDateTime, formatRupees } from './adminFormat';
 import { OFFLINE_QUEUED_TEXT, OFFLINE_WAITING_LABEL, queryStalled } from '../../lib/offline';
 import { capitalise, formatUnits, unitLabelFor, unitLabelPluralFor } from '../../lib/units';
 import { formatRatingSummary } from '../rating/formatRating';
+import { commissionInput, parseCommission } from './commission';
+import { JobCommissionField, RoundCommissionCard } from './RoundCommissionCard';
 import { StatusBadge } from './StatusBadge';
 import { parseTiers, TierFields, useTierRows } from './RoundTierFields';
 import {
@@ -101,7 +103,7 @@ function RoundSummary({ round }: { round: AdminRoundDetailDto }) {
   );
 }
 
-/** Vendor + final price form for a CLOSED_MET round. Submit stays disabled until valid. */
+/** Vendor, final price and commission form for a CLOSED_MET round. Submit stays disabled until valid. */
 function AssignForm({
   roundId,
   busy,
@@ -116,6 +118,8 @@ function AssignForm({
   const assign = useAssignRound(roundId);
   const [vendorId, setVendorId] = useState('');
   const [finalPrice, setFinalPrice] = useState('');
+  // FEAT-056: null until the admin types in it; until then it follows the chosen vendor's usual rate.
+  const [typedCommission, setTypedCommission] = useState<string | null>(null);
 
   const activeVendors = (vendors.data ?? []).filter((vendor) => vendor.active);
   const price = Number(finalPrice);
@@ -124,14 +128,18 @@ function AssignForm({
     Number.isInteger(price) &&
     price >= MIN_FINAL_PRICE &&
     price <= MAX_FINAL_PRICE;
-  const valid = vendorId !== '' && priceValid;
+  const usualBps = activeVendors.find((vendor) => vendor.id === vendorId)?.commissionBps ?? null;
+  const commissionText = typedCommission ?? commissionInput(usualBps);
+  const commission = parseCommission(commissionText);
+  const valid = vendorId !== '' && priceValid && !('error' in commission);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!valid) {
       return;
     }
-    assign.mutate({ vendorId, finalPrice: price });
+    // Always sent, so the job gets the rate that was on screen; empty is null, "none".
+    assign.mutate({ vendorId, finalPrice: price, commissionBps: commission.bps });
   }
 
   if (vendors.isLoading) {
@@ -207,6 +215,7 @@ function AssignForm({
           />
         )}
       </Field>
+      <JobCommissionField id="assign-commission" value={commissionText} onChange={setTypedCommission} />
       <Button type="submit" disabled={!valid || busy || assign.isPending}>
         {assign.isPaused ? OFFLINE_WAITING_LABEL : assign.isPending ? 'Assigning…' : 'Assign vendor'}
       </Button>
@@ -670,6 +679,7 @@ export function AdminRoundDetailPage() {
           <EditRound round={data} />
           <CancelledRound round={data} />
           <RoundActions round={data} />
+          <RoundCommissionCard round={data} />
           <Participants round={data} />
         </>
       )}

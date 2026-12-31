@@ -1,4 +1,5 @@
 import { NotificationType } from '@prisma/client';
+import { istDateLabel, istDay } from '../../common/ist';
 import { type UnitLabelled, formatUnits, unitLabelFor } from '../rounds/units';
 
 /**
@@ -85,7 +86,9 @@ export type TemplateInput =
   /** FEAT-052: a group buy opened in the resident's society. `bestPrice` = its cheapest tier. */
   | { type: typeof NotificationType.ROUND_OPENED; round: RoundForMessage; bestPrice: number | null }
   /** FEAT-052: open group buys the resident has not joined, soonest deadline first (at least one). */
-  | { type: typeof NotificationType.ROUND_REMINDER; rounds: [RoundForMessage, ...RoundForMessage[]] };
+  | { type: typeof NotificationType.ROUND_REMINDER; rounds: [RoundForMessage, ...RoundForMessage[]] }
+  /** FEAT-054: a service the resident had before is due again. */
+  | { type: typeof NotificationType.SERVICE_DUE; serviceName: string; lastDoneAt: Date };
 
 /** `700` -> `₹700`. Integer rupees throughout (ADR-0012). */
 function rupees(amount: number): string {
@@ -131,6 +134,12 @@ export function formatDeadline(deadline: Date): string {
   const month = MONTHS[Number(get('month')) - 1] ?? get('month');
   const dayPeriod = get('dayPeriod').toLowerCase().replace(/\s/g, '');
   return `${get('day')} ${month}, ${get('hour')}:${get('minute')} ${dayPeriod}`;
+}
+
+/** A date in IST, e.g. `30 Jun 2026`. */
+function formatDate(at: Date): string {
+  const [year, month, day] = istDateLabel(istDay(at)).split('-').map(Number);
+  return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
 /** Truncate to {@link MAX_SMS_LENGTH}, keeping a visible ellipsis. */
@@ -264,6 +273,13 @@ function reminder(input: Extract<TemplateInput, { type: 'ROUND_REMINDER' }>): st
   return `${SENDER}: ${names.length} group buys you haven't joined: ${list}. The first closes ${closes}.`;
 }
 
+function serviceDue(input: Extract<TemplateInput, { type: 'SERVICE_DUE' }>): string {
+  return (
+    `${SENDER}: ${input.serviceName} is due again. You last had it done on ${formatDate(input.lastDoneAt)}. ` +
+    `Open the app to get it done with your neighbours.`
+  );
+}
+
 /**
  * Render the SMS body for a staged notification. Total function over
  * {@link NotificationType}: adding an enum member without a template is a
@@ -293,5 +309,7 @@ export function renderNotification(input: TemplateInput): string {
       return clamp(opened(input));
     case NotificationType.ROUND_REMINDER:
       return clamp(reminder(input));
+    case NotificationType.SERVICE_DUE:
+      return clamp(serviceDue(input));
   }
 }

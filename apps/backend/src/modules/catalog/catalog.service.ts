@@ -124,7 +124,8 @@ export class CatalogService {
     return { askCount, askedByMe: mine > 0 };
   }
 
-  private async assertOffered(societyId: string, serviceId: string): Promise<void> {
+  /** 404 unless this society offers the service now: the same answer as any unknown id (ADR-0003). */
+  async assertOffered(societyId: string, serviceId: string): Promise<void> {
     const offering = await this.prisma.serviceOffering.findFirst({
       where: { societyId, serviceId, enabled: true, service: { active: true } },
       select: { id: true },

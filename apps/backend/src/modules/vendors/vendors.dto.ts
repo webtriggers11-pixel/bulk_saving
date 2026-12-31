@@ -9,6 +9,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import type { AdminVendorsQuery, CreateVendorBody, UpdateVendorBody } from '@bulk/shared';
+import { IsCommissionBps } from '../../common/is-commission-bps';
 import { SearchCategoryStatusQuery } from '../../common/list-filters';
 
 /** Vendor phone: optional leading `+`, then 8–15 digits. */
@@ -41,9 +42,14 @@ export class CreateVendorDto implements CreateVendorBody {
   @IsString()
   @MaxLength(500)
   notes?: string;
+
+  /** FEAT-056 (ADR-0066): the usual commission, in basis points. */
+  @IsOptional()
+  @IsCommissionBps()
+  commissionBps?: number;
 }
 
-/** `PATCH /admin/vendors/:id`: partial update; null clears `category` / `notes`. */
+/** `PATCH /admin/vendors/:id`: partial update; null clears `category` / `notes` / `commissionBps`. */
 export class UpdateVendorDto implements UpdateVendorBody {
   // Non-nullable fields: skip validation only when ABSENT. `@IsOptional()` would
   // also skip null, which then reached Prisma and surfaced as a 500.
@@ -78,6 +84,11 @@ export class UpdateVendorDto implements UpdateVendorBody {
   @ValidateIf((_o, value) => value !== undefined)
   @IsBoolean()
   active?: boolean;
+
+  // Nullable (FEAT-056): null = no usual commission. Jobs already assigned keep theirs.
+  @IsOptional()
+  @IsCommissionBps()
+  commissionBps?: number | null;
 }
 
 /** `GET /admin/vendors` query (FEAT-015, ADR-0026): `q` over name, phone and notes. */

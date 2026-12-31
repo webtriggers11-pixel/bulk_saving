@@ -25,6 +25,7 @@ import { Skeleton, SkeletonScreen } from '../../components/ui/skeleton';
 import { StarGlyph } from '../../components/ui/icon';
 import { AdminLayout } from './AdminLayout';
 import { errorMessage } from './adminFormat';
+import { commissionInput, formatCommissionRate } from './commission';
 import { useCreateVendor, useUpdateVendor, useVendors } from './useAdmin';
 import {
   EMPTY_VENDOR_FORM,
@@ -35,7 +36,7 @@ import {
   type VendorFormValues,
 } from './vendorForm';
 
-/** The four vendor inputs with labels and inline field errors. `idPrefix` keeps ids unique. */
+/** The vendor inputs with labels and inline field errors. `idPrefix` keeps ids unique. */
 function VendorFields({
   idPrefix,
   values,
@@ -48,10 +49,10 @@ function VendorFields({
   onChange: (values: VendorFormValues) => void;
 }) {
   // `Field` owns the label/id/aria-describedby wiring and the error line, so the
-  // four inputs here are just inputs (ADR-0022). `idPrefix` survives as the test
+  // inputs here are just inputs (ADR-0022). `idPrefix` survives as the test
   // contract for the add form vs an inline edit form.
-  const field = (key: keyof VendorFormValues, label: string, extra?: { type?: string; inputMode?: 'tel' }) => (
-    <Field label={label} id={`${idPrefix}-${key}`} error={errors[key]}>
+  const field = (key: keyof VendorFormValues, label: string, extra?: { type?: string; inputMode?: 'tel' | 'decimal'; hint?: string }) => (
+    <Field label={label} hint={extra?.hint} id={`${idPrefix}-${key}`} error={errors[key]}>
       {(props) => (
         <Input
           {...props}
@@ -69,6 +70,8 @@ function VendorFields({
       {field('phone', 'Phone', { type: 'tel', inputMode: 'tel' })}
       {field('category', 'Category (optional)')}
       {field('notes', 'Notes (optional)')}
+      {/* FEAT-056: text, not number. A number input reports a mistyped value as empty, and empty means none. */}
+      {field('commission', 'Usual commission (%)', { inputMode: 'decimal', hint: '(optional)' })}
     </div>
   );
 }
@@ -138,6 +141,7 @@ function VendorRow({ vendor }: { vendor: VendorDto }) {
       phone: vendor.phone,
       category: vendor.category ?? '',
       notes: vendor.notes ?? '',
+      commission: commissionInput(vendor.commissionBps),
     });
     setErrors({});
     update.reset();
@@ -195,6 +199,10 @@ function VendorRow({ vendor }: { vendor: VendorDto }) {
             >
               <StarGlyph filled size={15} className="text-star" />
               {formatVendorRating(vendor)}
+            </p>
+            {/* FEAT-056: what a job is prefilled with when this vendor is assigned. */}
+            <p className="num mt-1.5 text-meta text-ink-muted" data-testid="vendor-commission">
+              {vendor.commissionBps === null ? 'No usual commission' : `Usual commission ${formatCommissionRate(vendor.commissionBps)}`}
             </p>
             {vendor.notes && <p className="mt-1.5 text-meta text-ink-soft">{vendor.notes}</p>}
           </div>

@@ -18,7 +18,11 @@ export const REMINDER_GRACE_MS = 60 * 60 * 1_000;
 export const NEVER_BY_SMS: ReadonlySet<NotificationType> = new Set([
   NotificationType.ROUND_OPENED,
   NotificationType.ROUND_REMINDER,
+  NotificationType.SERVICE_DUE,
 ]);
+
+/** These nobody asked for, so they stop for an account that is off or has reminders switched off. */
+const UNASKED: ReadonlySet<NotificationType> = NEVER_BY_SMS;
 
 /**
  * Messages that stop being true when the round leaves this status. A message held overnight is
@@ -97,9 +101,14 @@ export function whyNotDelivered(
   if (needed && round && round.status !== needed) return `the round is ${round.status}`;
   if (ABOUT_A_STANDING_PLEDGE.has(type) && round && !message.joined) return 'the resident has left the round';
 
-  if (type !== NotificationType.ROUND_OPENED && type !== NotificationType.ROUND_REMINDER) return null;
+  if (!UNASKED.has(type)) return null;
   if (!message.active) return 'the account or its society is switched off';
   if (!message.wantsReminders) return 'the resident turned group-buy reminders off';
+  // FEAT-054: about a service, not a round, and as true in the afternoon as at 10:00. Not the next
+  // day: they may have asked by then, or be told about another service that morning.
+  if (type === NotificationType.SERVICE_DUE) {
+    return istDay(now) > istDay(message.createdAt) ? 'too late, it was for the day before' : null;
+  }
   if (message.joined) return 'the resident has joined the round';
   if (type === NotificationType.ROUND_REMINDER) {
     return now.getTime() - message.createdAt.getTime() > REMINDER_GRACE_MS ? 'too late for this reminder' : null;

@@ -9,13 +9,15 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import type { AdminServiceDto, Page, ServiceOfferingDto } from '@bulk/shared';
+import type { AdminDueService, AdminServiceDto, Page, ServiceOfferingDto } from '@bulk/shared';
 import { Role } from '@bulk/shared';
+import { PageQueryDto } from '../../common/pagination';
 import { AccessTokenGuard } from '../auth/access-token.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { CatalogAdminService } from './catalog-admin.service';
 import { AdminServicesQueryDto, CreateServiceDto, UpdateServiceDto, UpsertOfferingDto } from './catalog.dto';
+import { ServiceDueService } from './service-due.service';
 
 /**
  * Super-admin catalog management API (FEAT-002). Every route is SUPER_ADMIN-only
@@ -26,7 +28,10 @@ import { AdminServicesQueryDto, CreateServiceDto, UpdateServiceDto, UpsertOfferi
 @UseGuards(AccessTokenGuard, RolesGuard)
 @Roles(Role.SUPER_ADMIN)
 export class CatalogAdminController {
-  constructor(private readonly admin: CatalogAdminService) {}
+  constructor(
+    private readonly admin: CatalogAdminService,
+    private readonly due: ServiceDueService,
+  ) {}
 
   @Post('services')
   createService(@Body() dto: CreateServiceDto): Promise<AdminServiceDto> {
@@ -36,6 +41,12 @@ export class CatalogAdminController {
   @Get('services')
   listServices(@Query() query: AdminServicesQueryDto): Promise<Page<AdminServiceDto>> {
     return this.admin.listServices(query);
+  }
+
+  /** FEAT-054: how many residents are due, per society and service. Counts only, no names. */
+  @Get('services/due')
+  dueServices(@Query() query: PageQueryDto): Promise<Page<AdminDueService>> {
+    return this.due.countsForAdmin(query);
   }
 
   @Patch('services/:id')

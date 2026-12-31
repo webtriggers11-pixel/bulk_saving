@@ -1,15 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeResponse, Role } from '@bulk/shared';
 import { fetchMe } from '../auth/auth.api';
+import { fetchDueServices } from '../catalog/catalog.api';
 import { fetchUnreadCount } from '../notifications/notifications.api';
 import { fetchRounds } from '../rounds/rounds.api';
 import { useAuthStore } from '../auth/auth.store';
 import { HomePage } from './HomePage';
 import { signOutAfterTest } from '../../test/session';
 import { page } from '../../test/page';
+import { dueService } from './due.fixtures';
 
 vi.mock('../auth/auth.api', () => ({
   fetchMe: vi.fn(),
@@ -25,6 +27,14 @@ vi.mock('../rounds/rounds.api', () => ({
   joinRound: vi.fn(),
   updatePledge: vi.fn(),
   leaveRound: vi.fn(),
+}));
+// FEAT-054: and what is due again.
+vi.mock('../catalog/catalog.api', () => ({
+  fetchCatalog: vi.fn(),
+  fetchDueServices: vi.fn(async () => []),
+  markServiceDone: vi.fn(),
+  askForService: vi.fn(),
+  withdrawAsk: vi.fn(),
 }));
 // FEAT-052: the bell in the header asks for its count.
 vi.mock('../notifications/notifications.api', () => ({
@@ -102,6 +112,19 @@ describe('HomePage admin link', () => {
     // Document order: the lead card comes before the tiles.
     expect(lead.compareDocumentPosition(society) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Browse services' })).toBeInTheDocument();
+  });
+
+  it('shows what is due again under the group buys, and nothing when nothing is (FEAT-054)', async () => {
+    vi.mocked(fetchDueServices).mockResolvedValueOnce([dueService()]);
+    const { unmount } = renderAs('RESIDENT');
+    const due = await screen.findByTestId('due-services');
+    expect(screen.getByTestId('group-buys-lead').compareDocumentPosition(due) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+
+    renderAs('RESIDENT');
+    await screen.findByTestId('group-buys-lead');
+    await waitFor(() => expect(fetchDueServices).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('due-services')).not.toBeInTheDocument();
   });
 
   it('has the bell in its header, beside the controls it already had (FEAT-052)', async () => {

@@ -44,6 +44,7 @@ export class CatalogAdminService {
       ...(body.unitLabelPlural !== undefined ? { unitLabelPlural: body.unitLabelPlural } : {}),
       unitDescription: body.unitDescription ?? null,
       basic: body.basic ?? false,
+      repeatMonths: body.repeatMonths ?? null,
     };
     const service = body.basic
       ? await this.prisma.$transaction((tx) => makeBasic(tx, () => tx.service.create({ data })), BASIC_TX_OPTIONS)
@@ -134,6 +135,7 @@ export class CatalogAdminService {
       ...(body.unitDescription !== undefined ? { unitDescription: body.unitDescription } : {}),
       ...(body.active !== undefined ? { active: body.active } : {}),
       ...(body.basic !== undefined ? { basic: body.basic } : {}),
+      ...(body.repeatMonths !== undefined ? { repeatMonths: body.repeatMonths } : {}),
     };
     const service = body.basic
       ? await this.prisma.$transaction(
@@ -212,6 +214,7 @@ function toAdminServiceDto(
     active: service.active,
     basic: service.basic,
     societiesWithout,
+    repeatMonths: service.repeatMonths,
     createdAt: service.createdAt.toISOString(),
     updatedAt: service.updatedAt.toISOString(),
     offerings: offerings.map(toOfferingDto),

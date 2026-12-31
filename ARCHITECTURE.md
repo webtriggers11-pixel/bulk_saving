@@ -175,7 +175,8 @@ then dispatched after it commits:
   at FIRE time to the participants that exist then, and no-ops unless the round is
   still OPEN.
 - **`reminder-slots` queue** — one repeating job at 10:00, 13:00 and 19:00 IST that reminds
-  residents who have NOT joined, at most one message each per run (ADR-0062).
+  residents who have NOT joined, at most one message each per run (ADR-0062). After the 10:00
+  reminders it also tells residents whose service is due again, one a day each (ADR-0064).
 - **Quiet hours** — nothing is delivered from 21:00 to 10:00 IST, except the answer to a
   resident's own join and messages about a round that closes before morning. Rows are staged at
   once, so the in-app list has them; only push and SMS wait (`notification-delivery.ts`).

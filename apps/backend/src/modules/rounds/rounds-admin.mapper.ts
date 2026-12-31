@@ -6,6 +6,7 @@ import type {
   AdminRoundSummaryDto,
   RoundStatus,
 } from '@bulk/shared';
+import { computeCommission } from './commission.rules';
 import { summarise } from './ratings.mapper';
 import { toServiceSummary } from './rounds.mapper';
 import { computePricing } from './rounds.pricing';
@@ -141,5 +142,6 @@ export function buildAdminRoundDetail(round: AdminRoundDetailRow): AdminRoundDet
   return {
     ...buildAdminRoundSummary(round),
     ratings: summarise(round.ratings.map((r) => r.stars)),
+    commission: computeCommission(round),
   };
 }

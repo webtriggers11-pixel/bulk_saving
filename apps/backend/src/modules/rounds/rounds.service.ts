@@ -5,12 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { NotificationType, type Prisma } from '@prisma/client';
-import type { AdminRoundParticipantDto, MyRoundDto, Page, PageQuery, RoundDto } from '@bulk/shared';
+import type { AdminRoundParticipantDto, MyRoundDto, Page, PageQuery, RoundDto, UpdateCommissionBody } from '@bulk/shared';
 import { RoundStatus } from '@bulk/shared';
 import { ErrorCode } from '../../common/error-codes';
 import { pageArgs, pageOf } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VendorsService } from '../vendors/vendors.service';
+import { COMMISSION_STATUSES, DELIVERED_STATUSES } from './commission.rules';
 import { toRatingDto } from './ratings.mapper';
 import { type AskedRound, RoundNotificationsService } from './round-notifications.service';
 import { buildAdminParticipant } from './rounds-admin.mapper';
@@ -43,7 +44,7 @@ export const CLOSE_DUE_TOLERANCE_MS = 5_000;
  */
 type TransitionData = Pick<
   Prisma.RoundUncheckedUpdateInput,
-  'vendorId' | 'finalPrice' | 'assignedAt' | 'deliveredAt' | 'cancelReason' | 'cancelledAt' | 'deadline' | 'reopenCount'
+  'vendorId' | 'finalPrice' | 'commissionBps' | 'assignedAt' | 'deliveredAt' | 'cancelReason' | 'cancelledAt' | 'deadline' | 'reopenCount'
 >;
 
 /** FEAT-050 (ADR-0060): what a resident who asked for a service is in with when its round opens. */
@@ -360,7 +361,9 @@ export class RoundsService {
    *  1. round exists (else 404 NOT_FOUND);
    *  2. the move is legal from the LOCKED status (else 409 INVALID_ROUND_TRANSITION);
    *  3. the vendor exists (else 404 NOT_FOUND) and is active (else 400 VENDOR_INACTIVE);
-   *  4. ONE update writes status + vendorId + finalPrice + assignedAt.
+   *  4. ONE update writes status + vendorId + finalPrice + commissionBps + assignedAt.
+   * `commissionBps` (FEAT-056, ADR-0066) is copied onto the job: undefined = the vendor's usual rate,
+   * null = none. Changing the vendor later rewrites no job.
    * Legality is checked first so an illegal assign is always a 409 regardless of the
    * vendor, and every check runs before the single write, so a rejection writes nothing.
    */
@@ -368,6 +371,7 @@ export class RoundsService {
     roundId: string,
     vendorId: string,
     finalPrice: number,
+    commissionBps?: number | null,
     viewerResidentId = '',
   ): Promise<RoundDto> {
     return this.inRoundTxNotifying(async (tx) => {
@@ -377,8 +381,8 @@ export class RoundsService {
         RoundStatus.ASSIGNED,
         viewerResidentId,
         async () => {
-          // Share-lock the vendor row so a concurrent deactivation can't commit
-          // between this check and the assignment write.
+          // Share-lock the vendor row so a concurrent deactivation (or a change of its
+          // usual commission) can't commit between this read and the assignment write.
           await tx.$queryRaw`SELECT "id" FROM "Vendor" WHERE "id" = ${vendorId} FOR SHARE`;
           const vendor = await this.vendors.getById(vendorId, tx);
           if (!vendor.active) {
@@ -387,7 +391,12 @@ export class RoundsService {
               message: 'This vendor is inactive.',
             });
           }
-          return { vendorId: vendor.id, finalPrice, assignedAt: new Date() };
+          return {
+            vendorId: vendor.id,
+            finalPrice,
+            commissionBps: commissionBps === undefined ? vendor.commissionBps : commissionBps,
+            assignedAt: new Date(),
+          };
         },
       );
       // Staged AFTER the transition, so the message quotes the vendor and price
@@ -534,6 +543,61 @@ export class RoundsService {
       });
       return buildAdminParticipant(updated, updated.round.finalPrice, rating);
     });
+  }
+
+  /**
+   * Set or clear a job's commission rate and/or what the vendor has settled (FEAT-056, ADR-0066).
+   * Not a status transition, but under the round row lock like {@link setPaymentCollected}. An
+   * absent field changes nothing; null clears it. Order: round exists (404); it has a vendor and is
+   * not cancelled (else 409 COMMISSION_NOT_ALLOWED); a settlement needs a delivered job and a rate
+   * (else 409 COMMISSION_NOT_ALLOWED); the rate stays while a settlement stands (else 409
+   * COMMISSION_SETTLED). `commissionSettledAt` moves only when the amount does.
+   */
+  async setCommission(roundId: string, change: UpdateCommissionBody): Promise<void> {
+    await this.inRoundTx(async (tx) => {
+      const locked = await this.lockRoundForUpdate(tx, roundId);
+      if (!locked) {
+        throw new NotFoundException({ code: ErrorCode.NOT_FOUND, message: 'Round not found.' });
+      }
+      if (!COMMISSION_STATUSES.includes(locked.status)) {
+        throw this.commissionNotAllowed(`Commission cannot be set for a ${locked.status} round.`);
+      }
+      const current = await tx.round.findUniqueOrThrow({
+        where: { id: roundId },
+        select: { commissionBps: true, commissionSettled: true },
+      });
+      const bps = change.bps === undefined ? current.commissionBps : change.bps;
+      const settled = change.settled === undefined ? current.commissionSettled : change.settled;
+      const settling = change.settled !== undefined && change.settled !== null;
+
+      if (settling && !DELIVERED_STATUSES.includes(locked.status)) {
+        throw this.commissionNotAllowed('Commission can be settled once the job is delivered.');
+      }
+      if (settling && bps === null) {
+        throw this.commissionNotAllowed('Set the commission for this job before marking it as settled.');
+      }
+      if (settled !== null && bps === null) {
+        throw new ConflictException({
+          code: ErrorCode.COMMISSION_SETTLED,
+          message: 'Undo the settlement before removing the commission.',
+        });
+      }
+
+      await tx.round.update({
+        where: { id: roundId },
+        data: {
+          commissionBps: bps,
+          commissionSettled: settled,
+          ...(settled !== current.commissionSettled
+            ? { commissionSettledAt: settled === null ? null : new Date() }
+            : {}),
+        },
+      });
+    });
+  }
+
+  private commissionNotAllowed(message: string): ConflictException {
+    return new ConflictException({ code: ErrorCode.COMMISSION_NOT_ALLOWED, message });
   }
 
   /**

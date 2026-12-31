@@ -486,6 +486,7 @@ const NOTIFICATION_BODY: Record<NotificationType, (service: string) => string> =
   SERVICE_ASK_OPENED: (s) => `You asked for ${s}. A group-buy is open and you are in it.`,
   ROUND_OPENED: (s) => `A ${s} group-buy is open in your society.`,
   ROUND_REMINDER: (s) => `The ${s} group-buy closes soon and you have not joined yet.`,
+  SERVICE_DUE: (s) => `${s} is due again.`,
   ROUND_REOPENED: (s) => `The ${s} group-buy is open again. Your pledge still stands.`,
 };
 

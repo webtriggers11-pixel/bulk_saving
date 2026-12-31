@@ -1,11 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ApiError } from '../../lib/api';
 import {
   activeVendor,
   assignedRoundDetail,
+  deliveredCommission,
   inactiveVendor,
   roundDetail,
   type RoundDetailFixture,
@@ -20,6 +21,7 @@ import {
   fetchVendors,
   reopenRound,
   setPayment,
+  updateCommission,
   updateRound,
 } from './admin.api';
 import { AdminRoundDetailPage } from './AdminRoundDetailPage';
@@ -47,6 +49,7 @@ vi.mock('./admin.api', () => ({
   upsertOffering: vi.fn(),
   updateRound: vi.fn(),
   reopenRound: vi.fn(),
+  updateCommission: vi.fn(),
 }));
 
 // FEAT-044: fixtures carry `participants`; the paged endpoint serves them from the current round mock.
@@ -121,7 +124,8 @@ describe('AdminRoundDetailPage', () => {
 
     fireEvent.click(submit);
     await waitFor(() =>
-      expect(assignRoundMock).toHaveBeenCalledWith('round_1', { vendorId: 'ven_1', finalPrice: 750 }),
+      // FEAT-056: this vendor has no usual commission, and the field was left empty: none.
+      expect(assignRoundMock).toHaveBeenCalledWith('round_1', { vendorId: 'ven_1', finalPrice: 750, commissionBps: null }),
     );
   });
 
@@ -358,6 +362,192 @@ describe('AdminRoundDetailPage', () => {
       renderPage();
       await screen.findByText('AC Servicing');
       expect(screen.queryByTestId('edit-round')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Commission when assigning (FEAT-056)', () => {
+    const LABEL = 'Commission for this job (%)';
+    const pipePro = { ...activeVendor, id: 'ven_3', name: 'PipePro', commissionBps: 1250 };
+    const drainCo = { ...activeVendor, id: 'ven_4', name: 'DrainCo', commissionBps: 1000 };
+
+    async function openForm() {
+      fetchAdminRoundMock.mockResolvedValue(roundDetail({ status: 'CLOSED_MET' }));
+      fetchVendorsMock.mockResolvedValue(page([activeVendor, pipePro, drainCo]));
+      assignRoundMock.mockResolvedValue(assignedRoundDetail());
+      renderPage();
+      const submit = await screen.findByRole('button', { name: 'Assign vendor' });
+      fireEvent.change(screen.getByLabelText('Final price per AC unit (₹)'), { target: { value: '750' } });
+      return submit;
+    }
+    const pick = (id: string) => fireEvent.change(screen.getByLabelText('Vendor'), { target: { value: id } });
+
+    it('follows the chosen vendor, and is sent as shown', async () => {
+      const submit = await openForm();
+      expect(screen.getByLabelText(LABEL)).toHaveValue('');
+      pick('ven_3');
+      expect(screen.getByLabelText(LABEL)).toHaveValue('12.5');
+      pick('ven_1');
+      expect(screen.getByLabelText(LABEL)).toHaveValue('');
+      pick('ven_4');
+      expect(screen.getByLabelText(LABEL)).toHaveValue('10');
+      fireEvent.click(submit);
+      await waitFor(() =>
+        expect(assignRoundMock).toHaveBeenCalledWith('round_1', { vendorId: 'ven_4', finalPrice: 750, commissionBps: 1000 }),
+      );
+    });
+
+    it('keeps what the admin typed when the vendor changes', async () => {
+      const submit = await openForm();
+      pick('ven_3');
+      fireEvent.change(screen.getByLabelText(LABEL), { target: { value: '15' } });
+      pick('ven_4');
+      expect(screen.getByLabelText(LABEL)).toHaveValue('15');
+      fireEvent.click(submit);
+      await waitFor(() =>
+        expect(assignRoundMock).toHaveBeenCalledWith('round_1', { vendorId: 'ven_4', finalPrice: 750, commissionBps: 1500 }),
+      );
+    });
+
+    it('emptied by the admin means none, though the vendor has a usual one', async () => {
+      const submit = await openForm();
+      pick('ven_3');
+      fireEvent.change(screen.getByLabelText(LABEL), { target: { value: '' } });
+      expect(screen.getByLabelText(LABEL)).toHaveValue('');
+      fireEvent.click(submit);
+      await waitFor(() =>
+        expect(assignRoundMock).toHaveBeenCalledWith('round_1', { vendorId: 'ven_3', finalPrice: 750, commissionBps: null }),
+      );
+    });
+
+    it('a value the server would refuse holds the button and says why', async () => {
+      const submit = await openForm();
+      pick('ven_3');
+      expect(submit).toBeEnabled();
+      fireEvent.change(screen.getByLabelText(LABEL), { target: { value: '60' } });
+      expect(submit).toBeDisabled();
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter 0 to 50, in steps of 0.5');
+    });
+  });
+
+  describe('Commission card (FEAT-056)', () => {
+    const updateCommissionMock = vi.mocked(updateCommission);
+    const delivered = (over: Partial<typeof deliveredCommission> = {}): RoundDetailFixture => ({
+      ...assignedRoundDetail(),
+      status: 'DELIVERED',
+      deliveredAt: '2026-09-28T09:00:00.000Z',
+      commission: { ...deliveredCommission, ...over },
+    });
+
+    // In braces: Vitest calls a function returned from beforeEach as clean-up, and a mock is one.
+    beforeEach(() => {
+      updateCommissionMock.mockResolvedValue(delivered());
+    });
+    afterEach(() => {
+      onlineManager.setOnline(true);
+    });
+
+    it('is not there before a vendor is assigned', async () => {
+      fetchAdminRoundMock.mockResolvedValue(roundDetail());
+      renderPage();
+      await screen.findByText('AC Servicing');
+      expect(screen.queryByTestId('commission-card')).not.toBeInTheDocument();
+    });
+
+    it('shows the rate, what is earned and what is still expected', async () => {
+      fetchAdminRoundMock.mockResolvedValue(delivered());
+      renderPage();
+      expect(await screen.findByTestId('commission-rate-shown')).toHaveTextContent('12.5%');
+      expect(screen.getByTestId('commission-earned')).toHaveTextContent('₹200');
+      expect(screen.getByTestId('commission-expected')).toHaveTextContent('₹400');
+      expect(screen.getByTestId('commission-settled-shown')).toHaveTextContent('Not yet');
+      expect(screen.getByTestId('commission-outstanding')).toHaveTextContent('₹200');
+    });
+
+    it('cannot be settled before the job is delivered', async () => {
+      fetchAdminRoundMock.mockResolvedValue(assignedRoundDetail());
+      renderPage();
+      expect(await screen.findByTestId('commission-expected')).toHaveTextContent('₹600');
+      expect(screen.queryByRole('button', { name: 'Mark as settled' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Change rate' })).toBeInTheDocument();
+    });
+
+    it('says "No commission set" on an older job, and one can be added', async () => {
+      fetchAdminRoundMock.mockResolvedValue(delivered({ bps: null, earned: 0, expected: 0, outstanding: 0 }));
+      renderPage();
+      expect(await screen.findByTestId('commission-none')).toHaveTextContent('No commission set');
+      expect(screen.queryByTestId('commission-earned')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mark as settled' })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add commission' }));
+      fireEvent.change(screen.getByLabelText('Commission for this job (%)'), { target: { value: '12.5' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateCommissionMock).toHaveBeenCalledWith('round_1', { bps: 1250 }));
+      await waitFor(() => expect(screen.queryByLabelText('Commission for this job (%)')).not.toBeInTheDocument());
+    });
+
+    it('marks it as settled, with the earned amount filled in and open to change', async () => {
+      fetchAdminRoundMock.mockResolvedValue(delivered());
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Mark as settled' }));
+      const amount = screen.getByLabelText('Total the vendor has paid you (₹)');
+      expect(amount).toHaveValue(200);
+      fireEvent.change(amount, { target: { value: '0' } });
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      fireEvent.change(amount, { target: { value: '150' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateCommissionMock).toHaveBeenCalledWith('round_1', { settled: 150 }));
+    });
+
+    it('undoing asks first', async () => {
+      fetchAdminRoundMock.mockResolvedValue(delivered({ settled: 200, settledAt: '2026-10-01T09:00:00.000Z', outstanding: 0 }));
+      renderPage();
+      expect(await screen.findByTestId('commission-settled-shown')).toHaveTextContent('₹200');
+      fireEvent.click(screen.getByRole('button', { name: 'Undo settlement' }));
+      expect(screen.getByRole('dialog', { name: 'Undo this settlement?' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Keep it settled' }));
+      expect(screen.queryByTestId('undo-settlement-confirm')).not.toBeInTheDocument();
+      expect(updateCommissionMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Undo settlement' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, undo it' }));
+      await waitFor(() => expect(updateCommissionMock).toHaveBeenCalledWith('round_1', { settled: null }));
+      await waitFor(() => expect(screen.queryByTestId('undo-settlement-confirm')).not.toBeInTheDocument());
+    });
+
+    it('says so when the vendor has paid more than the job has earned', async () => {
+      fetchAdminRoundMock.mockResolvedValue(delivered({ earned: 0, expected: 600, settled: 200, settledAt: '2026-10-01T09:00:00.000Z', outstanding: -200 }));
+      renderPage();
+      expect(await screen.findByTestId('commission-overpaid')).toHaveTextContent('₹200 more than this job has earned');
+    });
+
+    it('a refusal stays in the form with its reason', async () => {
+      fetchAdminRoundMock.mockResolvedValue(delivered({ settled: 200, settledAt: '2026-10-01T09:00:00.000Z', outstanding: 0 }));
+      updateCommissionMock.mockRejectedValue(new ApiError('COMMISSION_SETTLED', 'Undo the settlement before removing the commission.', 409));
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Change rate' }));
+      const field = screen.getByLabelText('Commission for this job (%)');
+      expect(field).toHaveValue('12.5');
+      fireEvent.change(field, { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Undo the settlement before removing the commission.')).toBeInTheDocument();
+      expect(updateCommissionMock).toHaveBeenCalledWith('round_1', { bps: null });
+      expect(screen.getByLabelText('Commission for this job (%)')).toBeInTheDocument();
+    });
+
+    it('offline, the change waits and says so (BUG-004)', async () => {
+      fetchAdminRoundMock.mockResolvedValue(delivered());
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Mark as settled' }));
+      act(() => {
+        onlineManager.setOnline(false);
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByTestId('commission-offline')).toHaveTextContent('reconnect');
+      expect(updateCommissionMock).not.toHaveBeenCalled();
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+      await waitFor(() => expect(updateCommissionMock).toHaveBeenCalledTimes(1));
     });
   });
 

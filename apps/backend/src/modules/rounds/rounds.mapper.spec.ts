@@ -17,6 +17,7 @@ function round(overrides: Partial<Round>): RoundWithView {
     id: 'r1', societyId: 's', serviceId: 'svc', status: 'OPEN', unitsCount: 11,
     deadline: new Date('2026-10-01T00:00:00Z'), createdAt: new Date(), updatedAt: new Date(),
     vendorId: null, finalPrice: null, assignedAt: null, deliveredAt: null,
+    commissionBps: null, commissionSettled: null, commissionSettledAt: null,
     cancelReason: null, cancelledAt: null, reopenCount: 0,
     ...overrides,
     service,
@@ -37,5 +38,14 @@ describe('buildRoundDto — final price (BUG-010)', () => {
 
   it('is null — not absent, not the tier price — before a price is negotiated', () => {
     expect(buildRoundDto(round({ status: 'OPEN' })).finalPrice).toBeNull();
+  });
+});
+
+describe('buildRoundDto and the commission (FEAT-056 AC8)', () => {
+  it('leaves it out: what we earn is not on any resident type', () => {
+    const dto = buildRoundDto(
+      round({ status: 'DELIVERED', vendorId: 'v', finalPrice: 680, commissionBps: 1250, commissionSettled: 255, commissionSettledAt: new Date() }),
+    );
+    expect(JSON.stringify(dto)).not.toMatch(/commission/i);
   });
 });

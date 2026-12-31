@@ -143,3 +143,7 @@
 | FEAT-050 | People who asked for a service are added with 1 unit when its group buy opens | done | P1 | 2026-12-31 | 2026-12-31 | loop/work/FEAT-050-askers-join-automatically/ | ADR-0060, ADR-0033 |
 | FEAT-051 | Basic services: switched on once in the admin, offered in every society, can be turned off per society | done | P1 | 2026-12-31 | 2026-12-31 | loop/work/FEAT-051-basic-services/ | ADR-0061, ADR-0009 |
 | FEAT-052 | Announce a new group buy to the whole society; timed reminders until the day before it closes; in-app notification list | done | P1 | 2026-12-31 | 2026-12-31 | loop/work/FEAT-052-round-announcements-and-reminders/ | ADR-0062, ADR-0013, ADR-0032 |
+| FEAT-053 | Residents see the vendor’s rating (not the name) before they join; the admin can plan a vendor when opening a round | planned | P1 | 2026-12-31 | — | loop/work/FEAT-053-vendor-rating-before-joining/ | ADR-0063 (to write) |
+| FEAT-054 | "Your service is due" reminders: repeat interval per service, card on Home, one message, admin sees who is due | done | P1 | 2026-12-31 | 2026-12-31 | loop/work/FEAT-054-service-due-again/ | ADR-0064, ADR-0060, ADR-0062 |
+| FEAT-055 | Free redo promise: "Not happy?" for 7 days after a job, admin Problems page, redo count per vendor | planned | P1 | 2026-12-31 | — | loop/work/FEAT-055-free-redo-promise/ | ADR-0065 (to write) |
+| FEAT-056 | Commission tracking: rate per vendor and job, earned / settled / outstanding in Reports | done | P1 | 2026-12-31 | 2026-12-31 | loop/work/FEAT-056-commission-tracking/ | ADR-0066, ADR-0012 |

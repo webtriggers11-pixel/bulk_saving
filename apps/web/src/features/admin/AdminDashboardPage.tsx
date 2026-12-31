@@ -35,7 +35,7 @@ function toStatus(value: string): RoundStatus | undefined {
 }
 
 /** The one failure message both panels show, with the retry that goes with it. */
-function PanelError({ subject, onRetry }: { subject: string; onRetry: () => void }) {
+export function PanelError({ subject, onRetry }: { subject: string; onRetry: () => void }) {
   return (
     <div
       role="alert"

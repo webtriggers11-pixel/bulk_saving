@@ -13,12 +13,16 @@ import type {
   AdminRoundParticipantDto,
   AdminRoundsQuery,
   AdminRoundSummaryDto,
+  AdminCommissionReportDto,
+  AdminCommissionRow,
+  CommissionGroup,
   AdminServiceAsk,
   AdminServiceDto,
   AdminServicesQuery,
   AdminSocietyDetailDto,
   AdminSocietiesQuery,
   AdminSocietyDemand,
+  AdminDueService,
   AdminResidentPledgeDto,
   AdminOverviewDto,
   AdminResidentDto,
@@ -40,6 +44,7 @@ import type {
   VendorDto,
   CreateAdminBody,
   UpdateRoundBody,
+  UpdateCommissionBody,
 } from '@bulk/shared';
 import {
   assignRound,
@@ -58,6 +63,7 @@ import {
   deleteSociety,
   fetchSocieties,
   fetchDemand,
+  fetchDueCounts,
   fetchRoundParticipants,
   fetchUserPledges,
   fetchSociety,
@@ -76,6 +82,9 @@ import {
   createAdmin,
   updateRound,
   reopenRound,
+  updateCommission,
+  fetchCommissionReport,
+  fetchCommissionBy,
 } from './admin.api';
 import { fetchAllPages, retryUnlessTooLarge, usePagedQuery, type Paged } from '../../lib/pages';
 import { catalogQueryKey } from '../catalog/useCatalog';
@@ -96,6 +105,11 @@ export const adminKeys = {
   societiesFiltered: (filters: AdminSocietiesQuery) => ['admin', 'societies', filters] as const,
   /** FEAT-044: demand by society, paged. Under the dashboard prefix so its invalidation covers it. */
   demand: ['admin', 'dashboard', 'demand'] as const,
+  /** FEAT-054: who is due again. Under the dashboard prefix too: opening a round takes its pair off the list. */
+  dueCounts: ['admin', 'dashboard', 'due'] as const,
+  /** FEAT-056: prefix of the commission reports. Under the dashboard too: a payment mark or a delivery changes them. */
+  commission: ['admin', 'dashboard', 'commission'] as const,
+  commissionBy: (group: CommissionGroup) => ['admin', 'dashboard', 'commission', group] as const,
   /** Under the dashboard prefix for the same reason. */
   roundAsk: (societyId: string, serviceId: string) => ['admin', 'dashboard', 'ask', societyId, serviceId] as const,
   roundParticipants: (id: string) => ['admin', 'round', id, 'participants'] as const,
@@ -177,6 +191,21 @@ export function useAdminSocieties(filters: AdminSocietiesQuery = {}, limit?: num
 /** GET /admin/dashboard/demand, a page at a time (FEAT-044). */
 export function useAdminDemand(): Paged<AdminSocietyDemand> {
   return usePagedQuery({ queryKey: adminKeys.demand, fetchPage: (page) => fetchDemand(page) });
+}
+
+/** GET /admin/services/due, a page at a time (FEAT-054). */
+export function useDueCounts(): Paged<AdminDueService> {
+  return usePagedQuery({ queryKey: adminKeys.dueCounts, fetchPage: (page) => fetchDueCounts(page) });
+}
+
+/** GET /admin/reports/commission (FEAT-056). */
+export function useCommissionReport(): UseQueryResult<AdminCommissionReportDto> {
+  return useQuery({ queryKey: adminKeys.commission, queryFn: () => fetchCommissionReport() });
+}
+
+/** GET /admin/reports/commission/by/:group, a page at a time by name (FEAT-056). */
+export function useCommissionBy(group: CommissionGroup): Paged<AdminCommissionRow> {
+  return usePagedQuery({ queryKey: adminKeys.commissionBy(group), fetchPage: (page) => fetchCommissionBy(group, page) });
 }
 
 /** GET /admin/rounds/:id/participants, a page at a time (FEAT-044). Under the round's key, so a payment toggle refreshes it. */
@@ -306,6 +335,15 @@ export function useSetPayment(
     mutationFn: ({ participantId, collected }: PaymentVars) =>
       setPayment(roundId, participantId, { collected }),
     onSettled: () => invalidateRound(queryClient, roundId),
+  });
+}
+
+/** PATCH /admin/rounds/:id/commission (FEAT-056); the reports are under the dashboard key this refreshes. */
+export function useUpdateCommission(id: string): UseMutationResult<AdminRoundDetailDto, Error, UpdateCommissionBody> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateCommissionBody) => updateCommission(id, body),
+    onSettled: () => invalidateRound(queryClient, id),
   });
 }
 

@@ -19,6 +19,7 @@ import type {
   RoundDto,
   Page,
   PageQuery,
+  UpdateCommissionBody,
   UpdateRoundBody,
 } from '@bulk/shared';
 import { RoundStatus } from '@bulk/shared';
@@ -383,14 +384,29 @@ export class RoundsAdminService {
   /**
    * Assign a CLOSED_MET round to a vendor at the negotiated per-unit price. The
    * guarded write (lock, legality, vendor checks, one update) lives in
-   * {@link RoundsService.assign}; this returns the refreshed admin detail.
+   * {@link RoundsService.assign}; this returns the refreshed admin detail. `commissionBps`
+   * (FEAT-056): undefined = the vendor's usual commission, null = none for this job.
    */
   async assign(
     roundId: string,
     vendorId: string,
     finalPrice: number,
+    commissionBps?: number | null,
   ): Promise<AdminRoundDetailDto> {
-    await this.rounds.assign(roundId, vendorId, finalPrice);
+    await this.rounds.assign(roundId, vendorId, finalPrice, commissionBps);
+    return this.getRoundDetail(roundId);
+  }
+
+  /**
+   * FEAT-056 (ADR-0066): a job's commission rate and/or its settlement (guarded in
+   * {@link RoundsService.setCommission}); returns the detail. The default covers a request with no
+   * body at all, which is an empty change like `{}`.
+   */
+  async setCommission(roundId: string, body: UpdateCommissionBody = {}): Promise<AdminRoundDetailDto> {
+    if (body.bps === undefined && body.settled === undefined) {
+      throw new BadRequestException({ code: ErrorCode.BAD_REQUEST, message: 'Change the commission or the settled amount.' });
+    }
+    await this.rounds.setCommission(roundId, body);
     return this.getRoundDetail(roundId);
   }
 

@@ -8,6 +8,7 @@ import { SERVICE_CATEGORY_OPTIONS } from '../../lib/categories';
 export const UNIT_LABEL_MAX = 16;
 export const UNIT_DESCRIPTION_MAX = 140;
 export const INDICATIVE_PRICE_MAX = 10_000_000;
+export const REPEAT_MONTHS_MAX = 24;
 const NAME_MAX = 120;
 const SLUG_MAX = 120;
 const DESCRIPTION_MAX = 2000;
@@ -22,6 +23,8 @@ export interface ServiceFormValues {
   unitLabel: string;
   unitLabelPlural: string;
   unitDescription: string;
+  /** Whole months, or empty for never (FEAT-054). */
+  repeatMonths: string;
 }
 
 export type ServiceFormErrors = Partial<Record<keyof ServiceFormValues, string>>;
@@ -34,6 +37,7 @@ export const EMPTY_SERVICE_FORM: ServiceFormValues = {
   unitLabel: '',
   unitLabelPlural: '',
   unitDescription: '',
+  repeatMonths: '',
 };
 
 /** "Water Tank Cleaning (500 L)" → "water-tank-cleaning-500-l": the slug a name implies. */
@@ -55,6 +59,7 @@ export function toServiceFormValues(service: AdminServiceDto): ServiceFormValues
     unitLabel: service.unitLabel,
     unitLabelPlural: service.unitLabelPlural,
     unitDescription: service.unitDescription ?? '',
+    repeatMonths: service.repeatMonths === null ? '' : String(service.repeatMonths),
   };
 }
 
@@ -108,6 +113,10 @@ export function validateServiceForm(
   if (values.unitDescription.trim().length > UNIT_DESCRIPTION_MAX) {
     errors.unitDescription = `At most ${UNIT_DESCRIPTION_MAX} characters.`;
   }
+  const repeat = values.repeatMonths.trim();
+  if (repeat && !(/^\d+$/.test(repeat) && Number(repeat) >= 1 && Number(repeat) <= REPEAT_MONTHS_MAX)) {
+    errors.repeatMonths = `A whole number of months from 1 to ${REPEAT_MONTHS_MAX}, or leave it empty.`;
+  }
   return errors;
 }
 
@@ -130,6 +139,10 @@ export function toCreateServiceBody(values: ServiceFormValues): CreateServiceBod
   if (scope) {
     body.unitDescription = scope;
   }
+  const repeat = values.repeatMonths.trim();
+  if (repeat) {
+    body.repeatMonths = Number(repeat);
+  }
   return body;
 }
 
@@ -149,6 +162,7 @@ export function toUpdateServiceBody(
     unitLabel: values.unitLabel.trim() || 'unit',
     unitLabelPlural: values.unitLabelPlural.trim() || 'units',
     unitDescription: values.unitDescription.trim() || null,
+    repeatMonths: values.repeatMonths.trim() ? Number(values.repeatMonths) : null,
   };
   if (values.category !== originalCategory && isCategory(values.category)) {
     body.category = values.category;

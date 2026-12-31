@@ -209,6 +209,8 @@ export interface AdminServiceDto extends ServiceUnitLabels {
   basic: boolean;
   /** FEAT-051: societies with no offering row yet, i.e. how many get it when `basic` is switched on. */
   societiesWithout: number;
+  /** FEAT-054 (ADR-0064): due again this many months after a delivered job. Null = never. */
+  repeatMonths: number | null;
   createdAt: string;
   updatedAt: string;
   /** Per-society availability (FEAT-014). A society with no row has never been offered it. */
@@ -227,6 +229,8 @@ export interface CreateServiceBody {
   imageUrl?: string;
   /** FEAT-051: default false. */
   basic?: boolean;
+  /** FEAT-054: 1 to {@link MAX_REPEAT_MONTHS}; left out = never due. */
+  repeatMonths?: number;
   unitLabel?: string;
   unitLabelPlural?: string;
   unitDescription?: string;
@@ -242,9 +246,36 @@ export interface UpdateServiceBody {
   active?: boolean;
   /** FEAT-051: true also offers it in every society that has no offering row. False changes no society. */
   basic?: boolean;
+  /** FEAT-054: null = never due. */
+  repeatMonths?: number | null;
   unitLabel?: string;
   unitLabelPlural?: string;
   unitDescription?: string | null;
+}
+
+/** Longest "repeat every" the admin can set on a service (FEAT-054). */
+export const MAX_REPEAT_MONTHS = 24;
+
+/** FEAT-054 (ADR-0064): one of the caller's services that is due again. `GET /catalog/due`, longest due first. */
+export interface DueServiceDto {
+  service: RoundServiceSummary;
+  /** The service's "repeat every", in months. */
+  repeatMonths: number;
+  /** When they last had it (ISO). */
+  lastDoneAt: string;
+  /** The IST date it fell due, `YYYY-MM-DD`. */
+  dueOn: string;
+  /** They are waiting for a round of it already. */
+  askedByMe: boolean;
+  /** The round open for it in their society, which they can join. */
+  openRoundId: string | null;
+}
+
+/** FEAT-054: how many residents of one society are due for one service. `GET /admin/services/due`: most first, a page at a time, no names. */
+export interface AdminDueService {
+  society: { id: string; name: string };
+  service: { id: string; name: string; slug: string };
+  dueCount: number;
 }
 
 /** Super-admin view of a per-society offering (FEAT-002). */
@@ -446,6 +477,8 @@ export interface VendorDto {
   averageRating: number | null;
   /** How many ratings that average is based on — never read the average without it. */
   ratingCount: number;
+  /** FEAT-056 (ADR-0066): the usual commission in basis points (1250 = 12.5%); null = not agreed. */
+  commissionBps: number | null;
 }
 
 /** `POST /admin/vendors` body. */
@@ -454,7 +487,13 @@ export interface CreateVendorBody {
   phone: string;
   category?: string;
   notes?: string;
+  /** FEAT-056: 0 to {@link MAX_COMMISSION_BPS} in steps of {@link COMMISSION_STEP_BPS}. */
+  commissionBps?: number;
 }
+
+/** Highest commission (50%), in basis points, and the smallest step (0.5%). FEAT-056. */
+export const MAX_COMMISSION_BPS = 5000;
+export const COMMISSION_STEP_BPS = 50;
 
 /** `PATCH /admin/vendors/:id` body; all fields optional, null clears an optional field. */
 export interface UpdateVendorBody {
@@ -463,6 +502,8 @@ export interface UpdateVendorBody {
   category?: string | null;
   notes?: string | null;
   active?: boolean;
+  /** FEAT-056: changes the usual rate only; jobs already assigned keep theirs. */
+  commissionBps?: number | null;
 }
 
 /** `GET /admin/societies` row. */
@@ -680,6 +721,57 @@ export interface AdminRoundParticipantDto {
 export interface AdminRoundDetailDto extends AdminRoundSummaryDto {
   /** Average + count over this round's ratings (FEAT-007). */
   ratings: RatingSummary;
+  /** FEAT-056: null until a vendor is assigned, and on a cancelled round. */
+  commission: AdminRoundCommission | null;
+}
+
+/**
+ * FEAT-056 (ADR-0066): what one job earns us, integer rupees. Admin only: never on a type a resident
+ * receives. `earned` counts the units marked as paid once the job is delivered; `expected` is what
+ * the remaining units would add.
+ */
+export interface AdminRoundCommission {
+  /** Basis points; null = "No commission set", and every amount is then 0. */
+  bps: number | null;
+  earned: number;
+  expected: number;
+  /** What the vendor has paid us for it, or null if it is not settled. */
+  settled: number | null;
+  settledAt: string | null;
+  /** `earned` minus `settled`. Negative if paid marks were removed after settling. */
+  outstanding: number;
+}
+
+/** `PATCH /admin/rounds/:id/commission`: the rate, the settled amount, or both. Null clears. */
+export interface UpdateCommissionBody {
+  bps?: number | null;
+  settled?: number | null;
+}
+
+/** Sums over delivered jobs (FEAT-056), integer rupees. */
+export interface CommissionTotals {
+  jobs: number;
+  earned: number;
+  settled: number;
+  outstanding: number;
+}
+
+/** `GET /admin/reports/commission`. */
+export interface AdminCommissionReportDto {
+  totals: CommissionTotals;
+  /** Delivered jobs with no rate: they are in no total. */
+  jobsWithoutRate: number;
+  /** By IST month of delivery (`YYYY-MM`), newest first, the last 12 that have a job. */
+  byMonth: Array<CommissionTotals & { month: string }>;
+}
+
+/** What `GET /admin/reports/commission/by/:group` groups on. */
+export type CommissionGroup = 'vendor' | 'society';
+
+/** One vendor's or society's totals, by name, a page at a time (FEAT-056). */
+export interface AdminCommissionRow extends CommissionTotals {
+  id: string;
+  name: string;
 }
 
 /** `GET /admin/societies` (FEAT-044): paged by name; `q` matches name, city or PIN code. */
@@ -756,6 +848,8 @@ export interface CatalogQuery extends PageQuery {
 export interface AssignRoundBody {
   vendorId: string;
   finalPrice: number;
+  /** FEAT-056: this job's commission. Left out = the vendor's usual rate; null = none agreed. */
+  commissionBps?: number | null;
 }
 
 /** `PUT /admin/rounds/:roundId/participants/:participantId/payment` body. */
@@ -872,7 +966,10 @@ export interface MarkReadBody {
 
 /** `GET` and `PATCH /notifications/preferences` (the PATCH body has the same shape). */
 export interface NotificationPreferencesDto {
-  /** Off = no push about group buys the resident has not joined, and no reminders. New ones still show in the in-app list. */
+  /**
+   * Off = no push about group buys the resident has not joined, no reminders, and no "due again"
+   * messages (FEAT-054). New group buys still show in the in-app list.
+   */
   roundReminders: boolean;
 }
 

@@ -35,6 +35,11 @@ export const ErrorCode = {
   VENDOR_INACTIVE: 'VENDOR_INACTIVE',
   PAYMENT_NOT_ALLOWED: 'PAYMENT_NOT_ALLOWED',
   PAYMENTS_COLLECTED: 'PAYMENTS_COLLECTED',
+  // Commission per job (FEAT-056, ADR-0066)
+  /** The job's status, or a missing rate, does not allow this change. */
+  COMMISSION_NOT_ALLOWED: 'COMMISSION_NOT_ALLOWED',
+  /** The rate cannot be removed while the job is marked as settled. */
+  COMMISSION_SETTLED: 'COMMISSION_SETTLED',
   // Ratings (FEAT-007)
   NOT_A_PARTICIPANT: 'NOT_A_PARTICIPANT',
   ROUND_NOT_DELIVERED: 'ROUND_NOT_DELIVERED',

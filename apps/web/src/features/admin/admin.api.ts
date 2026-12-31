@@ -4,12 +4,16 @@ import type {
   AdminRoundParticipantDto,
   AdminRoundsQuery,
   AdminRoundSummaryDto,
+  AdminCommissionReportDto,
+  AdminCommissionRow,
+  CommissionGroup,
   AdminServiceAsk,
   AdminServiceDto,
   AdminServicesQuery,
   AdminSocietyDetailDto,
   AdminSocietiesQuery,
   AdminSocietyDemand,
+  AdminDueService,
   AdminResidentPledgeDto,
   PageQuery,
   AdminOverviewDto,
@@ -34,6 +38,7 @@ import type {
   VendorDto,
   CreateAdminBody,
   UpdateRoundBody,
+  UpdateCommissionBody,
   CancelRoundBody,
   ReopenRoundBody,
 } from '@bulk/shared';
@@ -64,6 +69,11 @@ export function fetchSocieties(query: AdminSocietiesQuery = {}): Promise<Page<Ad
 /** GET /admin/dashboard/demand — demand per society, a page at a time (FEAT-044). */
 export function fetchDemand(query: PageQuery = {}): Promise<Page<AdminSocietyDemand>> {
   return apiRequest<Page<AdminSocietyDemand>>(`/admin/dashboard/demand${toQueryString(query)}`);
+}
+
+/** GET /admin/services/due — how many residents are due, per society and service, most first (FEAT-054). */
+export function fetchDueCounts(query: PageQuery = {}): Promise<Page<AdminDueService>> {
+  return apiRequest<Page<AdminDueService>>(`/admin/services/due${toQueryString(query)}`);
 }
 
 /** GET /admin/services — master services, including inactive ones, filtered on the server (FEAT-015). */
@@ -185,6 +195,24 @@ export function setPayment(
     `/admin/rounds/${encodeURIComponent(roundId)}/participants/${encodeURIComponent(participantId)}/payment`,
     { method: 'PUT', body: body satisfies SetPaymentBody },
   );
+}
+
+/** PATCH /admin/rounds/:id/commission — the job's rate, what the vendor has settled, or both (FEAT-056). */
+export function updateCommission(id: string, body: UpdateCommissionBody): Promise<AdminRoundDetailDto> {
+  return apiRequest<AdminRoundDetailDto>(`/admin/rounds/${encodeURIComponent(id)}/commission`, {
+    method: 'PATCH',
+    body: body satisfies UpdateCommissionBody,
+  });
+}
+
+/** GET /admin/reports/commission — totals and the newest months over delivered jobs (FEAT-056). */
+export function fetchCommissionReport(): Promise<AdminCommissionReportDto> {
+  return apiRequest<AdminCommissionReportDto>('/admin/reports/commission');
+}
+
+/** GET /admin/reports/commission/by/:group — the same per vendor or society, a page at a time (FEAT-056). */
+export function fetchCommissionBy(group: CommissionGroup, query: PageQuery = {}): Promise<Page<AdminCommissionRow>> {
+  return apiRequest<Page<AdminCommissionRow>>(`/admin/reports/commission/by/${group}${toQueryString(query)}`);
 }
 
 /** GET /admin/vendors — the global vendor list, filtered on the server (FEAT-015). */

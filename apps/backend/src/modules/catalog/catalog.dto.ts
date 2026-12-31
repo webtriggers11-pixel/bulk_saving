@@ -15,6 +15,7 @@ import { SearchCategoryStatusQuery } from '../../common/list-filters';
 import { PageQueryDto } from '../../common/pagination';
 import {
   MAX_INDICATIVE_PRICE,
+  MAX_REPEAT_MONTHS,
   MAX_UNIT_DESCRIPTION,
   MAX_UNIT_LABEL,
   SERVICE_CATEGORIES,
@@ -59,6 +60,13 @@ export class CreateServiceDto implements CreateServiceBody {
   @ValidateIf(present)
   @IsBoolean()
   basic?: boolean;
+
+  /** FEAT-054: left out = never due. */
+  @ValidateIf(present)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_REPEAT_MONTHS)
+  repeatMonths?: number;
 
   // FEAT-010 (ADR-0019): what one unit of this service IS. Optional — omitting them
   // yields the column defaults (unit/units), i.e. the pre-FEAT-010 wording. Trimmed
@@ -119,6 +127,13 @@ export class UpdateServiceDto implements UpdateServiceBody {
   @ValidateIf(present)
   @IsBoolean()
   basic?: boolean;
+
+  /** FEAT-054: nullable, because null switches it off. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_REPEAT_MONTHS)
+  repeatMonths?: number | null;
 
   // FEAT-010 unit fields. Same rules as create; `unitDescription` is nullable here
   // so an admin can clear a scope sentence that no longer applies.

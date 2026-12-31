@@ -137,8 +137,56 @@ describe('AdminVendorsPage', () => {
         phone: '+919811111111',
         category: null,
         notes: null,
+        commissionBps: null,
       }),
     );
+  });
+
+  describe('usual commission (FEAT-056)', () => {
+    it('is shown for each vendor, and "none" is said rather than shown as 0', async () => {
+      fetchVendorsMock.mockResolvedValue(page([{ ...activeVendor, commissionBps: 1250 }, inactiveVendor]));
+      renderPage();
+      await screen.findByText('CoolFix');
+      expect(screen.getAllByTestId('vendor-commission').map((el) => el.textContent)).toEqual(['Usual commission 12.5%', 'No usual commission']);
+    });
+
+    it('is optional when adding a vendor, and sent in basis points', async () => {
+      fetchVendorsMock.mockResolvedValue(page([]));
+      createVendorMock.mockResolvedValue(activeVendor);
+      renderPage();
+      await screen.findByTestId('vendors-empty');
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CoolFix' } });
+      fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '+919811111111' } });
+      fireEvent.change(screen.getByLabelText(/^Usual commission \(%\)/), { target: { value: '12.5' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add vendor' }));
+      await waitFor(() =>
+        expect(createVendorMock).toHaveBeenCalledWith({ name: 'CoolFix', phone: '+919811111111', commissionBps: 1250 }),
+      );
+    });
+
+    it('is refused in the form when it is not a step of 0.5 up to 50', async () => {
+      fetchVendorsMock.mockResolvedValue(page([]));
+      renderPage();
+      await screen.findByTestId('vendors-empty');
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CoolFix' } });
+      fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '+919811111111' } });
+      fireEvent.change(screen.getByLabelText(/^Usual commission \(%\)/), { target: { value: '12.3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add vendor' }));
+      expect(await screen.findByText(/Enter 0 to 50, in steps of 0.5/)).toBeInTheDocument();
+      expect(createVendorMock).not.toHaveBeenCalled();
+    });
+
+    it('is prefilled when editing, and clearing it sends null', async () => {
+      fetchVendorsMock.mockResolvedValue(page([{ ...activeVendor, commissionBps: 1250 }]));
+      updateVendorMock.mockResolvedValue(activeVendor);
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit CoolFix' }));
+      const field = screen.getByLabelText(/^Usual commission \(%\)/, { selector: '#edit-ven_1-commission' });
+      expect(field).toHaveValue('12.5');
+      fireEvent.change(field, { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateVendorMock).toHaveBeenCalledWith('ven_1', expect.objectContaining({ commissionBps: null })));
+    });
   });
 
   it('tells the admin a create is QUEUED when offline, not stuck on "Adding…" (BUG-004)', async () => {

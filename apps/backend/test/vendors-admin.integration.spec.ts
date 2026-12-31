@@ -10,7 +10,8 @@ import { CapturingChannel, createTestApp, randomInviteCode, randomPhone } from '
 /**
  * Vendors admin API (FEAT-005 T3/T7, ADR-0012). `GET/POST /admin/vendors` and
  * `PATCH /admin/vendors/:id`: validated DTOs (name 1–100 trimmed, phone 8–15 digits
- * with optional +, category ≤100, notes ≤500, null clears on PATCH), list ordered
+ * with optional +, category ≤100, notes ≤500, null clears on PATCH; the FEAT-056 usual
+ * commission is covered in commission.integration.spec.ts), list ordered
  * active first then name, unknown id → 404, resident token → 403. The vendor table is
  * global and shared with parallel suites, so assertions only look at this suite's rows.
  */

@@ -136,6 +136,18 @@ function ServiceFields({
       <div className="sm:col-span-2">
         {text('unitDescription', 'What one unit includes', '(optional)', UNIT_DESCRIPTION_MAX)}
       </div>
+      {/* FEAT-054: residents are told once this long after their last one. */}
+      <Field label="Repeat every (months)" hint="(empty = never)" id={`${idPrefix}-repeatMonths`} error={errors.repeatMonths}>
+        {(props) => (
+          <Input
+            {...props}
+            inputMode="numeric"
+            maxLength={2}
+            value={values.repeatMonths}
+            onChange={(e) => onChange({ ...values, repeatMonths: e.target.value })}
+          />
+        )}
+      </Field>
     </div>
   );
 }
@@ -511,6 +523,9 @@ function ServiceRow({ service, societyTotal }: { service: AdminServiceDto; socie
                 <p className="mt-1 text-meta text-ink-muted">
                   Priced per {service.unitLabel} · offered in {offeredIn}
                   {societyTotal !== undefined && <> of {societyTotal} {societyTotal === 1 ? 'society' : 'societies'}</>}
+                  {service.repeatMonths !== null && (
+                    <> · due again every {service.repeatMonths === 1 ? 'month' : `${service.repeatMonths} months`}</>
+                  )}
                 </p>
                 {service.unitDescription && (
                   <p className="mt-1.5 text-meta text-ink-soft">{service.unitDescription}</p>

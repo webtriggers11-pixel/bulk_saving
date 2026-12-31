@@ -1,12 +1,29 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CatalogQuery, ServiceDto } from '@bulk/shared';
 import { usePagedQuery, type Paged } from '../../lib/pages';
-import { askForService, fetchCatalog, withdrawAsk } from './catalog.api';
+import { askForService, fetchCatalog, fetchDueServices, markServiceDone, withdrawAsk } from './catalog.api';
 import { ApiError } from '../../lib/api';
 import { roundsQueryKey } from '../rounds/useRounds';
 
 /** Query key for the resident catalog (the caller's own society). */
 export const catalogQueryKey = ['catalog'] as const;
+
+/** The caller's services that are due again. Under the catalog key, so an ask refreshes it too. */
+export const dueServicesQueryKey = [...catalogQueryKey, 'due'] as const;
+
+/** GET /catalog/due (FEAT-054). */
+export function useDueServices() {
+  return useQuery({ queryKey: dueServicesQueryKey, queryFn: fetchDueServices });
+}
+
+/** "Already done" (FEAT-054). The answer is the new list, so the card updates without another read. */
+export function useMarkServiceDone() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: markServiceDone,
+    onSuccess: (stillDue) => queryClient.setQueryData(dueServicesQueryKey, stillDue),
+  });
+}
 
 /**
  * TanStack Query hook for the resident catalog (`GET /catalog`). The filters are part of

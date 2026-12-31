@@ -24,6 +24,8 @@ const EVENT: Record<NotificationType, { title: string; url: string; urgency: 'no
   [NotificationType.SERVICE_ASK_OPENED]: { title: 'You asked — you’re in ✨', url: '/rounds', urgency: 'high' },
   [NotificationType.ROUND_OPENED]: { title: 'New group buy 🛒', url: '/rounds', urgency: 'normal' },
   [NotificationType.ROUND_REMINDER]: { title: 'Still time to join ⏳', url: '/rounds', urgency: 'normal' },
+  // Home, where the card asks for it or opens the group buy (FEAT-054).
+  [NotificationType.SERVICE_DUE]: { title: 'Due again 🔧', url: '/', urgency: 'normal' },
 };
 
 /** Types about one round a resident can join or change: a tap opens that round's sheet (FEAT-022, FEAT-052). */
@@ -49,12 +51,12 @@ export function headlineFor(notification: { type: NotificationType; roundId: str
 export const PUSH_TTL_SECONDS = 24 * 60 * 60;
 
 /**
- * That long for most messages. A reminder is about today, so a phone that is off gets it only until
+ * That long for most messages. A reminder, or "due again" (FEAT-054), is about today, so a phone that is off gets it only until
  * quiet hours begin (FEAT-052): not at midnight, and not after the round has closed. An
  * announcement keeps the full day, or someone whose phone is off that evening would never get it.
  */
 export function pushTtlSeconds(type: NotificationType, now: Date): number {
-  if (type !== NotificationType.ROUND_REMINDER) return PUSH_TTL_SECONDS;
+  if (type !== NotificationType.ROUND_REMINDER && type !== NotificationType.SERVICE_DUE) return PUSH_TTL_SECONDS;
   const untilQuiet = istInstant(istDay(now), QUIET_FROM_HOUR).getTime() - now.getTime();
   return Math.max(0, Math.floor(untilQuiet / 1_000));
 }

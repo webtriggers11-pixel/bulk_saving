@@ -49,6 +49,8 @@ enum NotificationType {
   // residents who have not joined one that is open. Push and in-app only, never SMS.
   ROUND_OPENED
   ROUND_REMINDER
+  // FEAT-054 (ADR-0064): a service the resident had through us is due again. Push and in-app only.
+  SERVICE_DUE
 }
 
 enum NotificationStatus {
@@ -102,6 +104,7 @@ model Resident {
   ratings             Rating[]
   pushSubscriptions   PushSubscription[]
   serviceAsks         ServiceAsk[]
+  servicesDone        ServiceDone[]
 
   @@unique([societyId, phone])
   // CHORE-015: the admin door (unauthenticated) looks residents up by phone ALONE; the
@@ -122,6 +125,8 @@ model Service {
   active      Boolean           @default(true)
   // FEAT-051 (ADR-0061): offered in every society, unless an admin turned it off in one.
   basic       Boolean           @default(false)
+  // FEAT-054 (ADR-0064): due again this many months after the last delivered job. Null = never.
+  repeatMonths Int?
 
   // What ONE unit of this service is (FEAT-010, ADR-0019). `units` is the currency of
   // the whole mechanic — thresholds count them and `finalPrice × units` bills them — so
@@ -139,6 +144,7 @@ model Service {
   offerings   ServiceOffering[]
   rounds      Round[]
   asks        ServiceAsk[]
+  dones       ServiceDone[]
 }
 
 model ServiceOffering {
@@ -185,6 +191,13 @@ model Round {
   finalPrice  Int?
   assignedAt  DateTime?
   deliveredAt DateTime?
+
+  // FEAT-056 (ADR-0066): our share of this job in basis points (1250 = 12.5%), copied from the
+  // vendor when it is assigned; null = not set. `commissionSettled` is the integer ₹ the vendor has
+  // paid us for it. Never on a resident-facing type.
+  commissionBps       Int?
+  commissionSettled   Int?
+  commissionSettledAt DateTime?
 
   // FEAT-039 (ADR-0048): why an admin cancelled it (cleared on reopen), and how many times it was
   // reopened. `reopenCount` makes lifecycle message dedupe keys unique per cycle.
@@ -237,6 +250,8 @@ model Vendor {
   category  String?
   notes     String?
   active    Boolean  @default(true)
+  // FEAT-056 (ADR-0066): the usual commission in basis points; copied onto a job when it is assigned.
+  commissionBps Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   rounds    Round[]
@@ -292,6 +307,23 @@ model ServiceAsk {
   serviceId  String
   service    Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
+
+  @@unique([residentId, serviceId])
+  @@index([societyId, serviceId])
+}
+
+// "Already done" (FEAT-054, ADR-0064). When a resident last had this service done somewhere else, by
+// their own word. The later of this and their last delivered round is what the next due date counts from.
+model ServiceDone {
+  id         String   @id @default(cuid())
+  residentId String
+  resident   Resident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  societyId  String
+  serviceId  String
+  service    Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  doneAt     DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@unique([residentId, serviceId])
   @@index([societyId, serviceId])

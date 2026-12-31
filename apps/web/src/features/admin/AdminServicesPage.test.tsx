@@ -51,6 +51,7 @@ const tank: AdminServiceDto = {
   active: true,
   basic: false,
   societiesWithout: 1,
+  repeatMonths: null,
   createdAt: '2026-10-17T10:00:00.000Z',
   updatedAt: '2026-10-17T10:00:00.000Z',
   offerings: [{ id: 'off_1', societyId: society.id, serviceId: 'svc_tank', enabled: true, indicativePrice: 799 }],
@@ -225,6 +226,25 @@ describe('AdminServicesPage', () => {
     expect(id).toBe('svc_old');
     expect(body).toMatchObject({ name: 'Renamed' });
     expect(body).not.toHaveProperty('category');
+  });
+
+  it('sets how often a service comes due, and shows it on the row (FEAT-054)', async () => {
+    fetchServicesMock.mockResolvedValueOnce(page([tank])).mockResolvedValue(page([{ ...tank, repeatMonths: 6 }]));
+    updateServiceMock.mockResolvedValue({ ...tank, repeatMonths: 6 });
+    renderPage();
+    expect(await screen.findByText(/Priced per tank/)).not.toHaveTextContent('due again');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Water Tank Cleaning' }));
+    const form = screen.getByRole('form', { name: 'Edit Water Tank Cleaning' });
+    fill(form, /^Repeat every/, '30');
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(within(form).getByText(/from 1 to 24/)).toBeInTheDocument();
+    expect(updateServiceMock).not.toHaveBeenCalled();
+
+    fill(form, /^Repeat every/, '6');
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateServiceMock.mock.calls[0]?.[1]).toMatchObject({ repeatMonths: 6 }));
+    expect(await screen.findByText(/Priced per tank/)).toHaveTextContent('due again every 6 months');
   });
 
   it('deactivates a service with its switch, which moves at once and says "Saved" when the server agrees', async () => {

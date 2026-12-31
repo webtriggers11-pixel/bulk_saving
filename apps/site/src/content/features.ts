@@ -152,6 +152,14 @@ export const features: Feature[] = [
     status: 'done',
   },
   {
+    id: 'FEAT-054',
+    title: 'Told when it is due again',
+    what: 'Some services need repeating, like an AC every few months. When yours is due, Home says so with the date you last had it. One tap asks for the next one.',
+    why: 'Nobody remembers when the AC was last serviced, but the app already knows.',
+    section: 'notify',
+    status: 'done',
+  },
+  {
     id: 'FEAT-020',
     title: 'Push notifications in your colour',
     what: 'On an installed phone, a push arrives written for the event and tinted in the accent you chose. Tapping it opens the right round.',
@@ -249,6 +257,14 @@ export const features: Feature[] = [
     what: 'When a group buy opens in your society you’re told, and reminded until the day before it closes. Between 9 PM and 10 AM your phone gets only what can’t wait: your own booking, or a group buy that closes before morning. A bell in the app keeps every message, and you can turn the reminders off.',
     why: 'A neighbour who never heard about it can’t join, and one who gets five messages a day stops reading them.',
     section: 'phone',
+    status: 'done',
+  },
+  {
+    id: 'FEAT-056',
+    title: 'What each job earns you',
+    what: 'Agree a commission with each vendor once. Every delivered job then shows what it earned, what the vendor has paid you and what is still owed, by month, vendor and society.',
+    why: 'Vendors pay after the job, so without a record nobody can say who still owes what.',
+    section: 'operators',
     status: 'done',
   },
   {

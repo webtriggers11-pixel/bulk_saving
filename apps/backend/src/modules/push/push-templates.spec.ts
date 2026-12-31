@@ -9,9 +9,11 @@ describe('pushTtlSeconds: how long a phone that is off can still get it (FEAT-05
     expect(pushTtlSeconds(NotificationType.ROUND_REMINDER, at('19:00:00'))).toBe(2 * 60 * 60);
     expect(pushTtlSeconds(NotificationType.ROUND_REMINDER, at('10:00:00'))).toBe(11 * 60 * 60);
     expect(pushTtlSeconds(NotificationType.ROUND_REMINDER, at('21:00:01'))).toBe(0);
+    expect(pushTtlSeconds(NotificationType.SERVICE_DUE, at('10:00:00'))).toBe(11 * 60 * 60);
   });
 
-  it.each(Object.values(NotificationType).filter((t) => t !== NotificationType.ROUND_REMINDER))('%s, for a day', (type) => {
+  const TODAY_ONLY: NotificationType[] = [NotificationType.ROUND_REMINDER, NotificationType.SERVICE_DUE];
+  it.each(Object.values(NotificationType).filter((t) => !TODAY_ONLY.includes(t)))('%s, for a day', (type) => {
     expect(pushTtlSeconds(type, at('19:00:00'))).toBe(PUSH_TTL_SECONDS);
   });
 });
@@ -20,7 +22,7 @@ describe('pushFor (FEAT-020)', () => {
   it.each(Object.values(NotificationType))('%s has its own title, an in-app link and the outbox body', (type) => {
     const { payload, urgency } = pushFor({ type, body: 'Your AC Servicing round is going ahead.', roundId: 'r1' }, 'ocean');
     expect(payload.title.length).toBeGreaterThan(0);
-    expect(payload.url).toMatch(/^\/[a-z-]+(\?join=r1)?$/);
+    expect(payload.url).toMatch(/^\/([a-z-]+(\?join=r1)?)?$/);
     expect(payload.body).toBe('Your AC Servicing round is going ahead.');
     expect(payload.tag).toBe('round:r1');
     expect(['normal', 'high']).toContain(urgency);
@@ -37,6 +39,11 @@ describe('pushFor (FEAT-020)', () => {
     const { payload } = pushFor({ type: NotificationType.ROUND_REMINDER, body: '', roundId: null }, 'mono');
     expect(payload.url).toBe('/rounds');
     expect(payload.tag).toBe('event:ROUND_REMINDER');
+  });
+
+  it('"due again" opens Home, where its card is (FEAT-054)', () => {
+    const { payload } = pushFor({ type: NotificationType.SERVICE_DUE, body: '', roundId: null }, 'mono');
+    expect(payload).toMatchObject({ url: '/', tag: 'event:SERVICE_DUE' });
   });
 
   it('other events do not ask the resident to join', () => {

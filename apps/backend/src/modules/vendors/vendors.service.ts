@@ -59,12 +59,13 @@ export class VendorsService {
         phone: body.phone,
         category: body.category ?? null,
         notes: body.notes ?? null,
+        commissionBps: body.commissionBps ?? null,
       },
     });
     return toVendorDto(vendor);
   }
 
-  /** Partially update a vendor / toggle `active`; null clears category or notes. Unknown id → 404. */
+  /** Partially update a vendor / toggle `active`; null clears category, notes or commission. Unknown id → 404. */
   async update(id: string, body: UpdateVendorBody): Promise<VendorDto> {
     await this.getById(id);
     const vendor = await this.prisma.vendor.update({
@@ -75,6 +76,8 @@ export class VendorsService {
         ...(body.category !== undefined ? { category: body.category } : {}),
         ...(body.notes !== undefined ? { notes: body.notes } : {}),
         ...(body.active !== undefined ? { active: body.active } : {}),
+        // FEAT-056 (ADR-0066): the usual rate only. A job keeps the rate it was assigned with.
+        ...(body.commissionBps !== undefined ? { commissionBps: body.commissionBps } : {}),
       },
     });
     return toVendorDto(vendor);
@@ -111,5 +114,6 @@ export function toVendorDto(
     // default; only the list read joins the aggregate, which is where it is shown.
     averageRating: ratings.average,
     ratingCount: ratings.count,
+    commissionBps: vendor.commissionBps,
   };
 }

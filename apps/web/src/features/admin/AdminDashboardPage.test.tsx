@@ -16,6 +16,10 @@ vi.mock('./admin.api', () => ({
   fetchOverview: vi.fn().mockResolvedValue({ societies: 2, users: 9, admins: 1, openRounds: 3, recentSocieties: [], recentUsers: [] }),
   fetchDashboard: vi.fn(),
   fetchDemand: vi.fn(),
+  fetchDueCounts: vi.fn(async () => ({ items: [], nextCursor: null, total: 0 })),
+  // FEAT-056: the commission part of the reports page; its own cases are in AdminReportsPage.test.tsx.
+  fetchCommissionReport: vi.fn(async () => ({ totals: { jobs: 0, earned: 0, settled: 0, outstanding: 0 }, jobsWithoutRate: 0, byMonth: [] })),
+  fetchCommissionBy: vi.fn(async () => ({ items: [], nextCursor: null, total: 0 })),
   fetchSocieties: vi.fn(),
   fetchServices: vi.fn(),
   fetchAdminRounds: vi.fn(),

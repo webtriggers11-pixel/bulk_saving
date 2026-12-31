@@ -17,7 +17,9 @@ export default defineConfig(({ mode }) => ({
   // …and the DEV server does not go through Rollup at all: a linked dependency outside
   // node_modules is served raw, so the browser got CommonJS and threw "does not provide an
   // export named normalisePhone" (V2 P1). esbuild pre-bundling gives it CJS interop.
-  optimizeDeps: { include: ['@bulk/shared'] },
+  // `force` (FEAT-056): the bundle is cached until the lockfile or this file changes, not when the
+  // package is rebuilt, so a constant added to it stayed undefined ("Enter 0 to NaN") in dev.
+  optimizeDeps: { include: ['@bulk/shared'], force: true },
   plugins: [
     react(),
     // BUG-037: absolute og:image / og:url when the build knows the site's public origin.

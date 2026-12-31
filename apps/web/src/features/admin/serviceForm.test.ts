@@ -1,8 +1,9 @@
-import { MAX_INDICATIVE_PRICE, MAX_UNIT_DESCRIPTION, MAX_UNIT_LABEL, SERVICE_CATEGORIES, type AdminServiceDto } from '@bulk/shared';
+import { MAX_INDICATIVE_PRICE, MAX_REPEAT_MONTHS, MAX_UNIT_DESCRIPTION, MAX_UNIT_LABEL, SERVICE_CATEGORIES, type AdminServiceDto } from '@bulk/shared';
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_SERVICE_FORM,
   INDICATIVE_PRICE_MAX,
+  REPEAT_MONTHS_MAX,
   SERVICE_CATEGORY_OPTIONS,
   UNIT_DESCRIPTION_MAX,
   UNIT_LABEL_MAX,
@@ -11,6 +12,7 @@ import {
   parseIndicativePrice,
   slugify,
   toCreateServiceBody,
+  toServiceFormValues,
   toUpdateServiceBody,
   validateServiceForm,
   type ServiceFormValues,
@@ -29,6 +31,7 @@ describe('service form constants are pinned to the server', () => {
     expect(UNIT_LABEL_MAX).toBe(MAX_UNIT_LABEL);
     expect(UNIT_DESCRIPTION_MAX).toBe(MAX_UNIT_DESCRIPTION);
     expect(INDICATIVE_PRICE_MAX).toBe(MAX_INDICATIVE_PRICE);
+    expect(REPEAT_MONTHS_MAX).toBe(MAX_REPEAT_MONTHS);
   });
 });
 
@@ -40,6 +43,7 @@ const valid: ServiceFormValues = {
   unitLabel: ' tank ',
   unitLabelPlural: 'tanks',
   unitDescription: '',
+  repeatMonths: '',
 };
 
 const stored: AdminServiceDto = {
@@ -55,6 +59,7 @@ const stored: AdminServiceDto = {
   active: true,
   basic: false,
   societiesWithout: 0,
+  repeatMonths: null,
   createdAt: '2026-09-16T10:00:00.000Z',
   updatedAt: '2026-09-16T10:00:00.000Z',
   offerings: [],
@@ -131,6 +136,22 @@ describe('request bodies', () => {
   it('update: a changed category is sent; cleared labels restore unit/units; cleared scope is null', () => {
     const body = toUpdateServiceBody({ ...valid, unitLabel: '', unitLabelPlural: '' }, stored.category);
     expect(body).toMatchObject({ category: 'Utilities', unitLabel: 'unit', unitLabelPlural: 'units', unitDescription: null });
+  });
+
+  it('"repeat every" is a whole number of months from 1 to 24, or empty (FEAT-054)', () => {
+    for (const repeatMonths of ['', ' 6 ', '1', '24']) expect(validateServiceForm({ ...valid, repeatMonths })).toEqual({});
+    for (const repeatMonths of ['0', '25', '1.5', '-3', 'six']) {
+      expect(validateServiceForm({ ...valid, repeatMonths }).repeatMonths).toMatch(/1 to 24/);
+    }
+  });
+
+  it('"repeat every" is sent as a number; empty is left out on create and switches it off on update', () => {
+    expect(toCreateServiceBody({ ...valid, repeatMonths: ' 6 ' })).toMatchObject({ repeatMonths: 6 });
+    expect(toCreateServiceBody(valid)).not.toHaveProperty('repeatMonths');
+    expect(toUpdateServiceBody({ ...valid, repeatMonths: '6' }, 'Utilities')).toMatchObject({ repeatMonths: 6 });
+    expect(toUpdateServiceBody(valid, 'Utilities')).toMatchObject({ repeatMonths: null });
+    expect(toServiceFormValues({ ...stored, repeatMonths: 6 }).repeatMonths).toBe('6');
+    expect(toServiceFormValues(stored).repeatMonths).toBe('');
   });
 
   it('neither form sends basic: only its own switch does, after asking (FEAT-051)', () => {
