@@ -33,7 +33,7 @@ describe('qrShape', () => {
     expect(squares(path, size)).toEqual(want);
   });
 
-  it('gives away little of the code to the mark: level H repairs up to 30%, and damage needs the rest', () => {
+  it('keeps the mark under 5% of the squares, so most of what level H can repair is left for damage', () => {
     const { size } = qrShape(link);
     expect((MARK_MODULES * MARK_MODULES) / (size * size)).toBeLessThan(0.05);
     expect((size - MARK_MODULES) % 2).toBe(0);
